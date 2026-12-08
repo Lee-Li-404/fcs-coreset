@@ -1,0 +1,13 @@
+# data, proxy files, subsets and results stay out of git (Drive / local only)
+data/
+work/
+work_*/
+*.npz
+*.pt
+*.tar.gz
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.DS_Store
+.venv/
+venv/
