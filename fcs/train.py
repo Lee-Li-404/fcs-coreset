@@ -44,17 +44,12 @@ class ForgettingTracker:
     n: int
     device: torch.device
     snapshot_epochs: tuple = (10,)
-    # > 0: also keep every example's training loss of each epoch ([n_epochs, n], NaN where an
-    # example was not drawn that epoch because of drop_last). Used for the loss-trajectory scores.
-    n_epochs: int = 0
     prev_correct: torch.Tensor = field(init=False)
     ever_correct: torch.Tensor = field(init=False)
     forgets: torch.Tensor = field(init=False)
     loss_sum: torch.Tensor = field(init=False)
     seen: torch.Tensor = field(init=False)
     snapshots: dict = field(init=False, default_factory=dict)
-    loss_epochs: torch.Tensor | None = field(init=False, default=None)
-    _epoch: int = field(init=False, default=0)
 
     def __post_init__(self):
         d = self.device
@@ -63,8 +58,6 @@ class ForgettingTracker:
         self.forgets = torch.zeros(self.n, dtype=torch.int32, device=d)
         self.loss_sum = torch.zeros(self.n, dtype=torch.float32, device=d)
         self.seen = torch.zeros(self.n, dtype=torch.int32, device=d)
-        if self.n_epochs > 0:
-            self.loss_epochs = torch.full((self.n_epochs, self.n), float("nan"), dtype=torch.float16, device=d)
 
     @torch.no_grad()
     def update(self, pos: torch.Tensor, logits: torch.Tensor, y: torch.Tensor, losses: torch.Tensor):
@@ -74,8 +67,6 @@ class ForgettingTracker:
         self.ever_correct[pos] |= correct
         self.loss_sum[pos] += losses.float()
         self.seen[pos] += 1
-        if self.loss_epochs is not None and self._epoch < self.n_epochs:
-            self.loss_epochs[self._epoch, pos] = losses.half()
 
     def state(self) -> dict:
         return {
@@ -84,11 +75,7 @@ class ForgettingTracker:
             "mean_loss": (self.loss_sum / self.seen.clamp(min=1)).cpu().numpy(),
         }
 
-    def trajectory(self) -> np.ndarray | None:
-        return None if self.loss_epochs is None else self.loss_epochs.cpu().numpy()
-
     def end_epoch(self, epoch: int):
-        self._epoch += 1
         if epoch in self.snapshot_epochs:
             self.snapshots[epoch] = self.state()
 

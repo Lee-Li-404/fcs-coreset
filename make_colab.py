@@ -11,7 +11,7 @@ from pathlib import Path
 HERE = Path(__file__).parent
 CODE_FILES = sorted(str(p.relative_to(HERE)) for p in HERE.rglob("*.py")
                     if p.name != "make_colab.py" and not any(part.startswith((".", "work", "data")) for part in p.parts))
-GROUPS = ["main", "mid", "prefilter", "scores", "variants", "extras", "budgets", "trajectory", "dynamic",
+GROUPS = ["main", "mid", "prefilter", "scores", "variants", "extras", "budgets", "dynamic",
           "qualitative", "bench"]
 
 cells = []
@@ -102,7 +102,6 @@ automatically, e.g. `extras` needs `main` and `mid` because it reuses their vali
 | variants | concave bonus, CRAIG-weighted training, full-data reference | 4 |
 | extras | equal-compute random, keep 60% (3 seeds), count/loss-only scores, stochastic greedy | 4 |
 | budgets | budget sweep 2/5/10/30/50%: best target difficulty m per budget | 15 |
-| trajectory | mean loss / loss variance / detrended variance instead of forgetting | 7 |
 | dynamic | Sec 3.4: re-selection during training | 1 |
 | qualitative | what each method selects: rank histograms, image grids (no training) | 0.1 |
 | bench | greedy timing / memory scan | 0.5 |

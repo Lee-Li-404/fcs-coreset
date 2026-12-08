@@ -3,8 +3,8 @@
     python analyze_extra.py --work-dir work
 
 Writes to <work-dir>/analysis/:
-  extra.md                 budget sweep, loss-trajectory scores, equal-compute random, keep 60%,
-                           count / loss-only scores, stochastic greedy
+  extra.md                 budget sweep, equal-compute random, keep 60%, count / loss-only scores,
+                           stochastic greedy
   fig8_budget_sweep.png    validation accuracy against target difficulty m, one line per budget
   fig9_best_m.png          best m (by validation) and the test accuracy of each method against budget
 """
@@ -111,29 +111,6 @@ def main():
         fig.tight_layout()
         fig.savefig(out / "fig9_best_m.png")
         plt.close(fig)
-
-    # ---- loss-trajectory scores
-    rows = []
-    for b in C.BUDGETS:
-        try:
-            ch = C.choose(R, b)
-        except RuntimeError:
-            continue
-        ms = {f"Pre-filter {ch['best_prefilter']}": Method("prefilter", ch["best_prefilter"])}
-        try:
-            cm = C.choose_mid(R, b)
-            ms[f"FL + mid (m={cm['m']:g})"] = Method("combined", "mid", cm["lam"], m=cm["m"])
-            ms[f"Top-k mid (m={cm['m']:g})"] = Method("topk", "mid", m=cm["m"])
-        except RuntimeError:
-            pass
-        for n, m in ms.items():
-            cells = [cell(R, keys(b, m, S, sc)) for sc in ("full",) + C.TRAJ_SCORES]
-            if any(c != "--" for c in cells[1:]):
-                rows.append(f"| {b:.0%} | {n} | " + " | ".join(cells) + " |")
-    if rows:
-        L += ["## Difficulty score: forgetting vs loss trajectory", "",
-              "| Budget | Method | Forgetting | Mean loss | Loss variance | Detrended variance |",
-              "|---|---|---|---|---|---|"] + rows + [""]
 
     # ---- smaller extensions
     small = []

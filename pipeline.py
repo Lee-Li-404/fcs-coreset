@@ -32,7 +32,6 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-import numpy as np
 
 HERE = Path(__file__).resolve().parent
 PY = sys.executable
@@ -73,14 +72,6 @@ def write_lambdas(ctx):
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps({"lambdas": PRESENTATION_LAMBDAS, "source": "presentation grid (pipeline.py)"}, indent=2))
     print(f"wrote {p}: {PRESENTATION_LAMBDAS}")
-
-
-def lacks_trajectory(ctx) -> bool:
-    work = Path(ctx.work) / "proxy"
-    if (work / "proxy_traj.npz").exists():
-        return False
-    p = work / "proxy.npz"
-    return p.exists() and "loss_traj" not in np.load(p).files
 
 
 # ---------------------------------------------------------------- the groups
@@ -130,9 +121,6 @@ def build_groups(ctx) -> dict[str, Group]:
               ["main", "mid"], [phase("equal"), phase("keepB"), phase("scorevar", False), phase("stoch")]),
         Group("budgets", "Budget sweep 2/5/10/30/50%: best target difficulty m per budget", "15",
               ["setup"], [phase("sweep", False), phase("sweepfinal")]),
-        Group("trajectory", "Loss-trajectory scores (mean loss, loss variance, detrended) vs forgetting", "7",
-              ["main", "mid"], [Step("proxy.py --tag traj (only if proxy.npz has no trajectory)",
-                                     proxy("traj").cmd, when=lacks_trajectory), phase("traj")]),
         Group("dynamic", "Sec 3.4: re-selection during training (random vs FL + mid curriculum)", "1",
               ["mid"], [Step("dynamic.py", ["dynamic.py", *w, *d, *seeds, *dev] +
                              (["--epochs", "2", "--reselect-every", "1", "--width", "8"] if ctx.smoke else []))]),
@@ -150,8 +138,8 @@ def build_groups(ctx) -> dict[str, Group]:
     return {g.name: g for g in G}
 
 
-ORDER = ["setup", "main", "mid", "prefilter", "scores", "variants", "extras", "budgets", "trajectory",
-         "dynamic", "qualitative", "bench", "analyze"]
+ORDER = ["setup", "main", "mid", "prefilter", "scores", "variants", "extras", "budgets", "dynamic",
+         "qualitative", "bench", "analyze"]
 
 
 # ---------------------------------------------------------------- state and execution

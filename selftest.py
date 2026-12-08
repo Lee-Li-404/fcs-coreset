@@ -7,15 +7,13 @@ straight from the definition of the objective, for the modular and the concave b
 without a candidate set; (2) both objectives are monotone submodular on random subsets;
 (3) the limits behave: λ = 0 is plain FL and a huge λ is top-k; (4) the pre-filter only picks
 candidates; (5) coverage weights count every pool example exactly once; (6) stochastic greedy
-picks k distinct candidates and gets close to the dense greedy's FL value; (7) the loss-trajectory
-scores: a straight-line loss curve has zero detrended variance, NaN epochs are ignored.
+picks k distinct candidates and gets close to the dense greedy's FL value.
 """
 import itertools
 
 import numpy as np
 import torch
 
-from fcs.scores import trajectory_scores
 from fcs.select import (Method, coverage_stats, direction_score, fl_value, greedy_fl, select_subset, similarity,
                         stochastic_greedy_fl, value_rank)
 
@@ -107,14 +105,6 @@ def main():
                           select_subset(Method("prefilter", "easy", solver="stochastic"), 0.2, labels, rank, f2, dev, seed=1))
     print("ok  stochastic greedy: k distinct candidates, FL value within 3% of dense greedy, reproducible per seed")
 
-    # (7) loss-trajectory scores
-    t = np.arange(20, dtype=float)
-    traj = np.stack([3 - 0.1 * t, 1 + 0.5 * np.sin(t), np.full(20, 2.0)], 1)
-    traj[5, 0] = np.nan
-    sc = trajectory_scores(traj)
-    assert abs(sc["lossdvar"][0]) < 1e-12 and sc["lossvar"][0] > 0 and abs(sc["lossvar"][2]) < 1e-12
-    assert sc["lossdvar"][1] > 0.05 and abs(sc["loss"][0] - np.nanmean(traj[:, 0])) < 1e-12
-    print("ok  trajectory scores: a straight line has zero detrended variance; NaN epochs ignored")
     print("all checks passed")
 
 

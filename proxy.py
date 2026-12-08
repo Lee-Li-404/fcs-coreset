@@ -5,8 +5,6 @@ Run once. Everything later reads <work-dir>/proxy/proxy.npz.
     python proxy.py --work-dir work
     python proxy.py --work-dir work --epochs 10 --tag e10   # short proxy -> proxy/proxy_e10.npz
     python proxy.py --work-dir work --epochs 20 --tag e20   # short proxy -> proxy/proxy_e20.npz
-    python proxy.py --work-dir work --tag traj               # only if proxy.npz predates loss_traj:
-                                                             # a second 60-epoch run for the trajectory
 """
 import argparse
 import time
@@ -58,7 +56,7 @@ def main():
     print(f"pool {len(pool_idx)}  val {len(val_idx)}  test {len(data.y_test)}")
 
     early = min(args.early_epoch, args.epochs)
-    tracker = ForgettingTracker(len(pool_idx), device, snapshot_epochs=(early,), n_epochs=args.epochs)
+    tracker = ForgettingTracker(len(pool_idx), device, snapshot_epochs=(early,))
     cfg = TrainConfig(epochs=args.epochs, batch_size=args.batch_size, log_every=5, width=args.width)
     model, info = train_model(
         x_pool, y_pool, cfg, device,
@@ -79,7 +77,6 @@ def main():
         features=feats.astype(np.float16),
         forgets_full=full["forgets"], never_full=full["never_learned"], loss_full=full["mean_loss"],
         forgets_early=early_s["forgets"], never_early=early_s["never_learned"], loss_early=early_s["mean_loss"],
-        loss_traj=tracker.trajectory(),  # [epochs, n] float16 training loss per epoch (loss-trajectory scores)
     )
     tmp.replace(out_path)
     meta = {

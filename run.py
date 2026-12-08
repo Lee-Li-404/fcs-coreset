@@ -27,7 +27,6 @@ Merged-repo extensions:
     python run.py --phase stoch                # stochastic greedy for the chosen settings, 3 seeds
     python run.py --phase sweep                # budget sweep 2-50%: every target difficulty m, seed 0
     python run.py --phase sweepfinal           # budget sweep: best m per budget and its parts, 3 seeds
-    python run.py --phase traj                 # loss-trajectory scores (mean / variance / detrended), 3 seeds
 
 Section 3.4 (re-selection during training) is in dynamic.py.
 """
@@ -40,7 +39,6 @@ import torch
 
 from fcs import configs as C
 from fcs.data import load_cifar10
-from fcs.scores import trajectory_scores
 from fcs.select import coverage_stats, forgetting_rank, select_subset, value_rank
 from fcs.train import TrainConfig, train_model
 from fcs.utils import Claim, device_name, get_device, set_seed, sync, write_json_atomic
@@ -48,7 +46,7 @@ from fcs.utils import Claim, device_name, get_device, set_seed, sync, write_json
 
 def load_proxy(work: Path, need: set | frozenset = frozenset()) -> dict:
     """Ranks and features per score type: rank_<scores>, features_<scores>. `need` lists the score
-    types beyond full / early that the runs use (CHEAP_TAGS, el2n, count, loss, lossvar, lossdvar)."""
+    types beyond full / early that the runs use (CHEAP_TAGS, el2n, count, loss)."""
     p = work / "proxy" / "proxy.npz"
     if not p.exists():
         raise SystemExit(f"{p} not found. Run proxy.py first (or point --work-dir at the shared folder).")
@@ -83,31 +81,10 @@ def load_proxy(work: Path, need: set | frozenset = frozenset()) -> dict:
         d["rank_count"] = forgetting_rank(d["labels"], d["forgets_full"], d["never_full"],
                                           np.random.default_rng(0).random(n))
         d["features_count"] = d["features"]
-    # mean training loss is in proxy.npz already; the variances need the per-epoch trajectory
-    sc = {"loss": d["loss_full"]}
-    if need & {"lossvar", "lossdvar"}:
-        sc = trajectory_scores(load_trajectory(work, d))
-    if need & {"loss", "lossvar", "lossdvar"}:
-        for k in ("loss", "lossvar", "lossdvar"):
-            if k in need:
-                d[f"rank_{k}"] = value_rank(d["labels"], sc[k])
-                d[f"features_{k}"] = d["features"]
+    if "loss" in need:  # mean training loss only
+        d["rank_loss"] = value_rank(d["labels"], d["loss_full"])
+        d["features_loss"] = d["features"]
     return d
-
-
-def load_trajectory(work: Path, d: dict):
-    """Per-epoch training losses [epochs, n] of the 60-epoch proxy: from proxy.npz, or from
-    proxy_traj.npz (a second run, for a proxy.npz made before loss_traj was recorded)."""
-    if "loss_traj" in d:
-        return d["loss_traj"]
-    pt = work / "proxy" / "proxy_traj.npz"
-    if not pt.exists():
-        raise SystemExit("proxy.npz has no loss trajectory. Run: python proxy.py --tag traj "
-                         f"--work-dir {work}   (or re-run proxy.py --force)")
-    zt = np.load(pt)
-    if not np.array_equal(zt["pool_idx"], d["pool_idx"]):
-        raise SystemExit(f"{pt} uses a different pool split than proxy.npz")
-    return zt["loss_traj"]
 
 
 def get_subset(rc: C.RunConfig, proxy: dict, work: Path, device: torch.device):
@@ -134,7 +111,7 @@ def main():
     ap.add_argument("--phase", required=True,
                     choices=["A", "B", "ablation", "cheap", "keep", "window", "full", "mid", "midfinal", "el2n",
                              "concave", "weights", "equal", "keepB", "scorevar", "stoch", "sweep",
-                             "sweepfinal", "traj"])
+                             "sweepfinal"])
     ap.add_argument("--budgets", type=float, nargs="+", default=None,
                     help="default: 0.1 0.3 (sweep / sweepfinal: 0.02 0.05 0.1 0.3 0.5)")
     ap.add_argument("--work-dir", default="work")
@@ -197,8 +174,6 @@ def main():
             runs = C.budget_sweep(args.budgets)
         elif args.phase == "sweepfinal":
             runs = C.budget_final(results, args.budgets, args.seeds)
-        elif args.phase == "traj":
-            runs = C.trajectory(results, args.budgets, args.seeds)
         else:
             runs = C.el2n(results, args.budgets, args.seeds)
             if not any(r.method.direction == "mid" for r in runs):

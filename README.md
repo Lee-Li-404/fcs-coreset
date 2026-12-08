@@ -12,7 +12,7 @@ while coverage is still measured over the whole class.
 
 This repo merges the team's two code lines (the v3.5 code behind the presentation and the extra
 experiments from the other branch) and adds the experiments planned for the final report. All of it
-runs from one entry point, `pipeline.py`, in groups, and resumes after an interruption.
+runs from one entry point, `pipeline.py`, in groups, and resumes after an interruption. See **Planned** at the end for experiments still to add.
 
 ## Quick start
 
@@ -55,7 +55,6 @@ in minutes with a tiny network (numbers are meaningless).
 | `variants` | Concave (CAL-SDS2-style) bonus; CRAIG-weighted training; full-data reference | main | 4 |
 | `extras` | Equal-compute random (15% / 35%); keep 60% with 3 seeds; count-only / loss-only scores; stochastic greedy | main, mid | 4 |
 | `budgets` | Budget sweep 2/5/10/30/50%: m ∈ {0, 0.25, 0.5, 0.75, 1} × 2 λ (seed 0), then per budget the best m, top-k and pre-filter at m, random, FL (3 seeds) | setup | 15 |
-| `trajectory` | Mean loss, loss variance and detrended loss variance as the difficulty score, vs forgetting | main, mid | 7 |
 | `dynamic` | Sec 3.4. Re-selection every 20 epochs: random vs FL + mid with an easy→hard curriculum | mid | 1 |
 | `qualitative` | What each method selects: rank histograms, coverage vs difficulty, image grids per class, images that coverage adds / drops (no training) | setup | 0.1 |
 | `bench` | Greedy timing and memory: dense, lazy, stochastic, with and without the pre-filter | setup | 0.5 |
@@ -93,7 +92,7 @@ analyze.py, analyze_extra.py, report_tables.py   summaries, figures, LaTeX table
 bench_greedy.py      greedy scaling benchmark
 selftest.py          checks greedy against a slow reference, submodularity, limits (CPU, seconds)
 fcs/                 library: data (GPU-resident CIFAR + augmentation), model, train, select,
-                     scores (loss trajectory), configs (every experiment grid), utils (claims)
+                     configs (every experiment grid), utils (claims)
 docs/                presentation results and the v3.5 design notes
 ```
 
@@ -108,6 +107,34 @@ docs/                presentation results and the v3.5 design notes
   batch order (`1000 + s`) and the random subset. GPU runs are not bit-for-bit deterministic.
 - Hyperparameters (λ, direction, m, keep ratio) are chosen on validation accuracy with seed 0;
   test accuracy is reported over 3 seeds.
+
+## Planned (not implemented yet)
+
+### Loss variance as the difficulty signal
+
+Replace the forgetting rank with scores from each example's per-epoch training loss on the proxy,
+keeping the same selection framework, and compare with forgetting.
+
+- **Scores:** mean loss over epochs; loss variance over epochs (Data Maps-style variability);
+  detrended variance (variance of the residuals after fitting a straight line to each example's
+  loss curve, so the steady decrease of a learnable example does not count as fluctuation).
+- **Settings:** at 10% and 30%, the chosen pre-filter, the best FL + mid setting and top-k mid at the
+  same m, each with forgetting and the three new scores, 3 seeds. Also report the within-class
+  Spearman correlation of each score with the forgetting rank.
+- **Goal:** test whether fluctuations in the loss carry information that forgetting counts do not.
+
+How to add it:
+1. `fcs/train.py`, `ForgettingTracker`: also store each example's loss per epoch (an
+   `[epochs, n]` float16 tensor, NaN where an example was not drawn that epoch because of
+   `drop_last`), and save it from `proxy.py` into `proxy.npz` (e.g. key `loss_traj`). The current
+   tracker only keeps the running mean loss (`loss_full`, already usable as the score `loss` via
+   `run.py --phase scorevar`).
+2. A function that turns `loss_traj` into the three scores (NaN-aware mean, variance, residual
+   variance of a per-example least-squares line).
+3. `run.py` `load_proxy`: add `rank_<score>` with `value_rank` and `features_<score>` = the 60-epoch
+   features, like `el2n`. Then a `RunConfig(..., scores=<score>)` uses it.
+4. `fcs/configs.py`: a function listing the runs above; `run.py`: a new `--phase`;
+   `pipeline.py`: a new group (needs `main`, `mid`); `analyze_extra.py`: a table.
 
 ## Not included
 

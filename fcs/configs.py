@@ -5,8 +5,7 @@ EL2N scores (3.5). Re-selection during training (3.4) has its own script, dynami
 
 Added for the merged repo (see the end of this file): equal-compute random, keep-60% pre-filter
 with all seeds, count-only / loss-only scores, stochastic greedy, the budget sweep (2%-50%, best
-target difficulty per budget) and loss-trajectory scores (mean loss, loss variance, detrended
-variance)."""
+target difficulty per budget)."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -60,7 +59,6 @@ class RunConfig:
     # (features still from epoch 60). CHEAP_TAGS: scores AND features from a separate 10- or 20-epoch proxy.
     # "el2n": EL2N difficulty (el2n.py) instead of forgetting; features still from the 60-epoch proxy.
     # "count" / "loss": forgetting count only (random tie-break) / mean training loss only.
-    # "lossvar" / "lossdvar": variance / detrended variance of the per-epoch training loss.
     scores: str = "full"
     # Train with CRAIG-style weights: each selected example's loss is weighted by the number of
     # same-class pool examples it represents (its nearest neighbours in feature space).
@@ -270,8 +268,6 @@ SCORE_VARIANTS = ("count", "loss")
 # m = 0 is the easy bonus, m = 1 the hard bonus, anything between is the mid bonus 1 - |rank - m|.
 SWEEP_BUDGETS = (0.02, 0.05, 0.1, 0.3, 0.5)
 SWEEP_TARGETS = (0.0, 0.25, 0.5, 0.75, 1.0)
-# Loss-trajectory scores (fcs/scores.py), compared with forgetting on the chosen settings.
-TRAJ_SCORES = ("loss", "lossvar", "lossdvar")
 
 
 def equal_compute(budgets=BUDGETS, seeds=SEEDS) -> list[RunConfig]:
@@ -349,21 +345,4 @@ def budget_final(results: dict, budgets=SWEEP_BUDGETS, seeds=SEEDS) -> list[RunC
         ms = [Method("random"), Method("fl"), ch["method"], target_method("topk", ch["m"]),
               target_method("prefilter", ch["m"], keep=sweep_keep(b))]
         out += [RunConfig(b, m, s) for m in ms for s in seeds]
-    return out
-
-
-def trajectory(results: dict, budgets=BUDGETS, seeds=SEEDS) -> list[RunConfig]:
-    """Loss-trajectory scores vs forgetting: the chosen pre-filter and, if the mid sweep is finished,
-    the best mid setting and its top-k part, with every TRAJ_SCORES score (and forgetting) and all seeds."""
-    out = []
-    for b in budgets:
-        ms = [Method("prefilter", choose(results, b)["best_prefilter"])]
-        try:
-            cm = choose_mid(results, b)
-            ms += [Method("combined", "mid", cm["lam"], m=cm["m"]), Method("topk", "mid", m=cm["m"])]
-        except RuntimeError:
-            pass
-        for meth in ms:
-            for sc in ("full",) + TRAJ_SCORES:
-                out += [RunConfig(b, meth, s, scores=sc) for s in seeds]
     return out
