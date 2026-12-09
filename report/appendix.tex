@@ -1,0 +1,430 @@
+\section{Proof of Proposition~\ref{prop} and the greedy algorithm}\label{app:proof}
+Write $F_{\lambda,m}(S)=\FL(S)+\frac{\lambda}{k}\sum_{j\in S}b_j$ with $b_j=1-|s_j-m|\in[0,1]$ and take
+$\max_{j\in\emptyset}\simf(i,j)=0$, which is consistent because all similarities are non-negative (Eq.~\ref{eq:sim}).
+For $e\notin S$ the gain of the coverage term is
+$\FL(S\cup\{e\})-\FL(S)=\frac{1}{|V|}\sum_{i\in V}\max\{0,\simf(i,e)-\max_{j\in S}\simf(i,j)\}\ge0$. For $S\subseteq T$
+we have $\max_{j\in S}\simf(i,j)\le\max_{j\in T}\simf(i,j)$ for every $i$, so each summand, and hence the gain of $e$,
+is no larger for $T$ than for $S$: $\FL$ is monotone submodular. The bonus is modular with weights
+$\frac{\lambda}{k}b_j\ge0$, so its gain $\frac{\lambda}{k}b_e\ge0$ does not depend on the set. A sum of a monotone
+submodular and a non-negative modular function is monotone submodular, $F_{\lambda,m}(\emptyset)=0$, and the bound
+for greedy is that of \citet{nemhauser1978}. The same argument covers the concave bonus
+$\lambda\,g\big(\frac1k\sum_{j\in S}b_j\big)$ for any non-decreasing concave $g$ with $g(0)=0$, since a concave
+function of a non-negative modular function is submodular. \hfill$\square$
+
+The cost is $O(|V|\,|A|\,k)$ time and $O(|V|\,|A|)$ memory per class; classes are independent.
+
+\begin{algorithm}[h]
+\caption{Selection for one class $V$ with budget $k$; candidates $A=V$ (bonus) or a difficulty band $A\subset V$
+(pre-filter, $\lambda=0$)}\label{alg}
+\begin{algorithmic}[1]
+\STATE $S\leftarrow\emptyset$; \ $c_i\leftarrow0$ for all $i\in V$ \hfill \{$c_i$: similarity of $i$ to its closest selected example\}
+\FOR{$t=1,\dots,k$}
+\STATE $g_j\leftarrow\frac{1}{|V|}\sum_{i\in V}\max\{0,\simf(i,j)-c_i\}+\frac{\lambda}{k}\big(1-|s_j-m|\big)$ for all $j\in A\setminus S$
+\STATE $j^\star\leftarrow\arg\max_j g_j$; \ $S\leftarrow S\cup\{j^\star\}$; \ $c_i\leftarrow\max\{c_i,\simf(i,j^\star)\}$ for all $i\in V$
+\ENDFOR
+\end{algorithmic}
+\end{algorithm}
+
+\section{Difficulty scores in related work and how ours relates to them}\label{app:scores}
+\begin{table}[h]
+\caption{Difficulty scores. ``Dynamics'' means the score is a statistic of the training run itself (no extra passes).}
+\centering\small
+\begin{tabular}{p{3.3cm}p{5.6cm}p{3.6cm}}
+\toprule
+Score & Definition (for example $i$, true class $y_i$, $p_i^{(t)}$ the softmax output at epoch $t$) & Typical use\\
+\midrule
+Forgetting~\citep{toneva2019forgetting} & number of epochs $t$ with example $i$ correct at $t-1$ and wrong at $t$; never-learned examples count as most forgotten (dynamics) & keep the most forgotten; our default (as a within-class rank)\\
+EL2N~\citep{paul2021el2n} & $\|p_i^{(t)}-\mathrm{onehot}(y_i)\|_2$ at an early epoch, averaged over several runs & keep the largest; tested here (Table~\ref{tab:scores})\\
+AUM~\citep{pleiss2020aum} & mean over epochs of the true-class logit minus the largest other logit (dynamics) & find mislabelled data; score used by CCS\\
+Confidence, variability~\citep{swayamdipta2020cartography} & mean and standard deviation over epochs of $p^{(t)}_{i,y_i}$ (dynamics) & keep high-variability (``ambiguous'') examples; tested here (Table~\ref{tab:lit})\\
+VoG~\citep{agarwal2022vog} & variance over checkpoints of the gradient of the true-class logit w.r.t.\ the input pixels, averaged over pixels & rank by difficulty, audit data\\
+Dynamic uncertainty~\citep{he2024dynunc} & standard deviation of $p^{(t)}_{i,y_i}$ inside a sliding window of epochs, averaged over windows (dynamics) & keep the largest\\
+TDDS~\citep{zhang2024tdds} & variability, over windows of epochs, of each example's contribution to the change of the loss (dynamics) & keep the largest\\
+Distance to class centre~\citep{xia2023moderate} & $\|z_i-\bar z_{y_i}\|_2$ in feature space (no dynamics) & keep those nearest the median\\
+Loss variance (this report) & $\frac1T\sum_t(\ell_i^{(t)}-\bar\ell_i)^2$ with $\ell_i^{(t)}=-\log p^{(t)}_{i,y_i}$ (dynamics) & tested here (Section~\ref{sec:scores})\\
+Detrended loss variance (this report) & the same after subtracting a least-squares line fitted to $\ell_i^{(1)},\dots,\ell_i^{(T)}$ & tested here (Section~\ref{sec:scores})\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Same formulation or different?} The measurement we use is not new: it is the forgetting count of
+\citet{toneva2019forgetting}. Two things differ from how related work uses such scores. First, we convert the score
+to a rank inside each class, so only the ordering matters and any score in the table above can be plugged in; on the
+second proxy the scores that one training run provides order the examples of a class in much the same way
+(within-class Spearman correlation with the forgetting count: 0.84 for the mean loss, 0.84 for variability, 0.87 for
+dynamic uncertainty, 0.76 for loss variance, and 0.65 for EL2N from a single model after 10 epochs;
+Figure~\ref{fig:traj}c; the values for the third proxy differ from these by at most 0.01). They are different
+formulas for largely the same quantity, although the experiment of Section~\ref{sec:scores} shows that the remaining
+disagreement can still cost accuracy. Second, the score does not decide the subset on its own. Top-$k$ methods keep
+one end of the ranking, CCS samples evenly over its range, BWS and Moderate keep a middle part; in our objective the
+rank only sets a per-example bonus that competes with coverage gains, and $m$ says which part of the ranking the bonus
+favours.
+
+\section{Further results of the original study (first proxy)}\label{app:orig}
+All numbers are test accuracy in \%. ``Seed 0'' rows are single runs and show trends only; choices were made on
+validation accuracy.
+
+\textbf{Choosing the target and the weight.} Table~\ref{tab:midsweep} is the sweep behind the mid-bonus row of
+Table~\ref{tab:main}. At 10\% the best target is the middle of the range and a hard target ($m=0.75$) is far worse;
+at 30\% the ordering is reversed.
+
+\begin{table}[h]
+\caption{FL + mid bonus, sweep over the target $m$ and the weight $\lambda$ (seed 0).}\label{tab:midsweep}
+\centering\small
+\begin{tabular}{lcccc}
+\toprule
+& \multicolumn{2}{c}{10\% budget} & \multicolumn{2}{c}{30\% budget}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Target $m$ & $\lambda=0.01$ & $\lambda=0.02$ & $\lambda=0.01$ & $\lambda=0.02$\\
+\midrule
+0.25 & 74.59 & 76.19 & 87.80 & 86.52\\
+0.5 & 74.09 & 78.47 & 89.53 & 89.66\\
+0.75 & 65.91 & 63.21 & 90.25 & 90.61\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Pre-filter: band, keep ratio and cost.} The band matters more than the keep ratio (Table~\ref{tab:band}): at
+10\% the easy and the middle band are close and the hard band loses 15 points; at 30\% the hard band is best. Because
+greedy only needs the candidate columns of the similarity matrix, selecting from a 40\% band took 4.0\,s instead of
+8.6\,s at 10\% and 11.4\,s instead of 25.3\,s at 30\% on a Tesla T4. This is the cost of the selection step only; the
+proxy run (about 12 minutes) dominates the total.
+
+\begin{table}[h]
+\caption{Pre-filter + FL (seed 0). Left: which 40\% band of each class is kept. Right: keep ratio $\rho$ for the chosen
+band (easy at 10\%, hard at 30\%); $\rho$ must exceed the budget.}\label{tab:band}
+\centering\small
+\begin{tabular}{lcc@{\hspace{2em}}lcc}
+\toprule
+Band ($\rho=0.4$) & 10\% & 30\% & Keep ratio $\rho$ & 10\% & 30\%\\
+\midrule
+easiest & 77.14 & 83.73 & 0.2 & 71.05 & --\\
+middle & 76.60 & 88.80 & 0.4 & 77.14 & 89.66\\
+hardest & 61.84 & 89.66 & 0.6 & 77.67 & 90.11\\
+& & & 0.8 & 73.85 & 90.32\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{How cheap can the scores be?} Counting forgetting events only in the first 10 of the 60 proxy epochs changes
+little, and a proxy trained for only 10 or 20 epochs (scores and features) costs up to 2.5 points at 10\% and almost
+nothing at 30\% (Table~\ref{tab:cost}). EL2N ranks from three 10-epoch runs behave like forgetting ranks in the
+pre-filter, with the same preference for the easy band at 10\% and the hard band at 30\%, and are somewhat worse and
+less stable with the mid bonus at 10\% (Table~\ref{tab:el2n}).
+
+\begin{table}[h]
+\caption{Cost of the scores (3 seeds). Top: FL + easy/hard bonus with forgetting counted over all 60 proxy epochs or
+the first 10. Bottom: pre-filter + FL with scores and features from proxies of different length.}\label{tab:cost}
+\centering\small
+\begin{tabular}{lccc}
+\toprule
+Scores from & proxy cost (min) & 10\% budget & 30\% budget\\
+\midrule
+forgetting, all 60 epochs & 11.8 & 71.1\pmsd{1.8} & 89.6\pmsd{0.3}\\
+forgetting, first 10 epochs (same run) & 11.8 & 70.8\pmsd{1.5} & 89.9\pmsd{0.4}\\
+\midrule
+60-epoch proxy & 11.8 & 76.4\pmsd{1.2} & 90.1\pmsd{0.4}\\
+20-epoch proxy & 4.0 & 74.8\pmsd{0.7} & 89.4\pmsd{0.3}\\
+10-epoch proxy & 2.0 & 73.9\pmsd{2.2} & 89.9\pmsd{0.3}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\caption{Forgetting rank against EL2N rank (3 seeds); features from the 60-epoch proxy in both cases.}\label{tab:el2n}
+\centering\small
+\begin{tabular}{lcccc}
+\toprule
+& \multicolumn{2}{c}{10\% budget} & \multicolumn{2}{c}{30\% budget}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Method & forgetting & EL2N & forgetting & EL2N\\
+\midrule
+FL + mid bonus & 79.9\pmsd{1.2} & 77.5\pmsd{3.4} & 90.3\pmsd{0.1} & 89.9\pmsd{0.1}\\
+Pre-filter, easy band & 76.4\pmsd{1.2} & 77.2\pmsd{0.7} & 84.0\pmsd{0.2} & 84.0\pmsd{0.1}\\
+Pre-filter, hard band & 62.3\pmsd{2.1} & 64.1\pmsd{3.1} & 90.1\pmsd{0.4} & 89.2\pmsd{0.2}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Re-selecting the subset during training.} Every 20 epochs a new 10\% subset is chosen, with the same number of
+SGD steps as for a fixed subset. Our criterion uses the current model's features, the rank of the current loss as
+difficulty and a target $m$ that rises from 0.25 to 0.75. Re-selection helps a great deal, because over training the
+model sees about 60\% of the pool, but re-selecting with our criterion is not better than drawing a fresh random subset
+each time (Table~\ref{tab:dyn}). This is a negative result for the objective as a re-selection rule, and it is not
+comparable with the fixed-subset rows: a re-selected subset needs the whole pool throughout training.
+
+\begin{table}[h]
+\caption{Re-selection every 20 epochs at the 10\% budget (3 seeds). ``Distinct'': share of the pool used at least once.}\label{tab:dyn}
+\centering\small
+\begin{tabular}{lcc}
+\toprule
+Method & test accuracy & distinct\\
+\midrule
+Re-selected, random & 85.6\pmsd{0.8} & 65\%\\
+Re-selected, FL + mid bonus ($m$ rising) & 84.9\pmsd{1.0} & 59\%\\
+Fixed subset, random & 73.2\pmsd{2.3} & 10\%\\
+Fixed subset, FL + easy bonus & 71.1\pmsd{1.8} & 10\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Concave bonus and weighted training.} Replacing the modular bonus by the concave $\lambda\sqrt{\cdot}$ form
+changes single-seed accuracies by amounts of either sign that are within seed noise (Table~\ref{tab:concave}), and
+weighting the loss of each selected example by the number of pool examples it represents, as CRAIG does, gives no
+consistent gain (Table~\ref{tab:weights}). We therefore kept the modular, unweighted version.
+
+\begin{table}[h]
+\caption{Modular / concave bonus for each $\lambda$ of the grid (seed 0), in the direction chosen on validation.}\label{tab:concave}
+\centering\small
+\begin{tabular}{lcccc}
+\toprule
+& $\lambda=0.001$ & 0.01 & 0.02 & 0.05\\
+\midrule
+10\%, easy bonus & 70.16 / 70.42 & 71.72 / 75.04 & 72.29 / 70.51 & 67.63 / 70.77\\
+30\%, hard bonus & 89.75 / 89.55 & 89.44 / 89.32 & 88.20 / 89.16 & 87.39 / 88.45\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\caption{Unweighted against CRAIG-style weighted training on the same subsets (3 seeds).}\label{tab:weights}
+\centering\small
+\begin{tabular}{lcccc}
+\toprule
+& \multicolumn{2}{c}{10\% budget} & \multicolumn{2}{c}{30\% budget}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Subset & unweighted & weighted & unweighted & weighted\\
+\midrule
+FL & 66.8\pmsd{1.1} & 68.4\pmsd{0.8} & 89.4\pmsd{0.3} & 89.4\pmsd{0.1}\\
+FL + easy/hard bonus & 71.1\pmsd{1.8} & 68.6\pmsd{1.3} & 89.6\pmsd{0.3} & 89.4\pmsd{0.3}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Details of the experiments added after the presentation}\label{app:details}
+\textbf{Protocol.} Subsets are trained with Nesterov momentum 0.9, one warm-up epoch and mixed precision (3,400 SGD
+steps at the 10\% budget). The grid for $\lambda$ was fixed before any training, by requiring that the selected
+subsets range from mostly facility location to mostly top-$k$ (overlap with the top-$k$ subset from about 30\% to
+90\%). For every method except random the subset is the same for the three seeds, which differ in initialization and
+data order. The second proxy (93.84\% test accuracy) served the score analysis and the embedding ablation, the third
+(93.37\%) a replication with more seeds and the choice of the baselines' hyperparameters, and the fourth (93.34\%),
+for which all subsets were selected and stored before any training, the budget sweep, the baselines and the 30\%
+budget. The second and third proxy cover the 10\% budget only (the Colab runtime that held them was recycled).
+
+\textbf{Second, third and fourth proxy.} Same recipe as the first proxy (ResNet-18, 60 epochs on the 45,000-image
+pool) with seeds 1, 2 and 3 instead of 0. In addition to the forgetting statistics each stores the training loss of
+every example at its presentation in each epoch (an example misses an epoch only when the shuffled epoch drops it in
+the last incomplete batch, 0.4\% of all entries), the pooled outputs of the third and fourth residual stages after
+training, and the logits after epoch 10 and after training.
+
+\textbf{Trajectory scores.} For example $i$ with losses $\ell_i^{(t)}$, $t=1,\dots,60$: the mean loss; the loss
+variance $v_i=\frac1T\sum_t(\ell_i^{(t)}-\bar\ell_i)^2$; the detrended variance, the mean squared residual of a
+least-squares line fitted to $(t,\ell_i^{(t)})$; Cartography confidence and variability, the mean and standard
+deviation of $p_i^{(t)}=\exp(-\ell_i^{(t)})$; and dynamic uncertainty, the standard deviation of $p_i^{(t)}$ inside
+each window of 10 consecutive epochs, averaged over windows. Each score is turned into a within-class rank exactly
+like the forgetting score.
+
+\textbf{Embeddings.} ``Penultimate'' is the 512-dimensional pooled output of the fourth stage, with the similarity of
+Eq.~\ref{eq:sim}. ``Third stage'' is the 256-dimensional pooled output of the third stage, same similarity.
+``Last-layer gradient'' is $g_i=\mathrm{softmax}(f(x_i))-\mathrm{onehot}(y_i)\in\mathbb{R}^{10}$ after epoch 10 of the
+second proxy (the point at which EL2N is usually measured; after 60 epochs the proxy fits the pool and $g_i\approx0$
+for most examples), with the similarity CRAIG uses, a constant minus the Euclidean distance, rescaled to $[0,1]$:
+$\simf(i,j)=1-\|g_i-g_j\|/\max_{i',j'}\|g_{i'}-g_{j'}\|$ inside each class. For the row ``with CRAIG's weights'' the
+loss of each selected example is multiplied by $\gamma_j$, the number of pool examples of its class whose nearest
+selected example in this gradient space it is, scaled to mean one; the subset is the same as in the row above.
+
+\textbf{Baselines from the literature.} All are our re-implementations from the papers' descriptions, with the scores
+and features of the fourth proxy and our training recipe. Their hyperparameters at the 10\% budget were chosen with
+the third proxy, on the seed-0 validation accuracy of the grids given below, and the chosen configuration was then run
+with three seeds on the fourth. Moderate coreset~\citep{xia2023moderate}: per class, the $k_c$ examples whose
+Euclidean distance to the class mean of the penultimate features is closest to the class median of that distance.
+Cartography, ambiguous~\citep{swayamdipta2020cartography}: per class, the $k_c$ examples with the largest
+variability. CCS~\citep{zheng2023ccs}, Algorithm 1 of the paper, on the whole pool with the forgetting count as the
+score: remove the fraction $\beta$ of hardest examples, cut the remaining score range into 50 intervals of equal
+width, and visit the non-empty strata from the smallest to the largest, giving each the smaller of its size and an
+equal share of the remaining budget, sampled uniformly. $\beta$ is chosen on validation accuracy. D2
+Pruning~\citep{maharana2024d2}, on the whole pool: an undirected $k$-nearest-neighbour graph on the
+$\ell_2$-normalized penultimate features; one round of forward message passing,
+$x_i\leftarrow x_i+\sum_{j\in N(i)}e^{-\gamma_f d_{ij}^2}x_j$ with $x$ the forgetting count and $\gamma_f=1$; then
+repeatedly select the example with the largest $x$ and set $x_j\leftarrow x_j-e^{-\gamma_r d_{kj}^2}x_k$ for the
+neighbours $j$ of the selected $k$. We run it in two ways. (i)~Whole pool, as the paper describes the algorithm, with
+$k=2$ and $\gamma_r\in\{0,0.5,1\}$ at the 10\% budget ($k=2$, $\gamma_r=0$ is the paper's best setting for CIFAR-10
+at 90\% pruning). (ii)~Per class with a hard cut-off, as the released code runs it for small coresets: inside each
+class, the fraction $\beta$ of the hardest examples is removed first and the class budget is then selected on the
+graph of the remaining examples. The example command of the released code for a 10\% CIFAR-10 coreset uses
+$\beta=0.4$, $k=5$ and $\gamma_r=0.1$; we try $\beta\in\{0.3,0.4,0.5\}$ with these values and $\beta=0.4$ with $k=2$,
+$\gamma_r=0$. For CCS, $\beta\in\{0.1,0.3,0.5,0.7\}$. The chosen configurations at 10\% are $\beta=0.5$ for CCS,
+$k=2$, $\gamma_r=0$ for the whole-pool version and $\beta=0.4$, $k=2$, $\gamma_r=0$ for the per-class version. At
+30\% we ran one seed with $\beta\in\{0.1,0.2\}$ for CCS (0.1 is the value its authors use at 70\% pruning),
+$\beta\in\{0,0.1\}$ with $k=5$, $\gamma_r=0.1$ for the per-class version of D2, and $k=1$, $\gamma_r=0.1$, the paper's
+setting at 70\% pruning, for the whole-pool version; the configuration shown is the one with the best validation
+accuracy of that same seed, which favours the baselines slightly. CCS and the whole-pool version of D2 select from the
+whole pool as in the papers, so their subsets need not be class-balanced.
+
+\section{TA feedback at the presentation and where it is addressed}\label{app:ta}
+The TA asked how the similarity is defined and why the penultimate layer is used, how our difficulty measure relates
+to those of related work, what the loss-variance score should show, which examples the difficulty term changes, and
+how the method relates to CRAIG. Table~\ref{tab:ta} maps each question to its answer.
+
+\begin{table}[h]
+\caption{Questions from the presentation (December 1) and the response in this report.}\label{tab:ta}
+\centering\small
+\begin{tabular}{rp{5.2cm}p{6.6cm}}
+\toprule
+& Question & Response\\
+\midrule
+1 & How exactly is the similarity between two images computed? & Eq.~\ref{eq:sim} and Section~\ref{sec:features}: shifted cosine of penultimate-layer features of the proxy, inside each class.\\
+2 & Why the penultimate layer, and how was the layer chosen? & Rationale in Section~\ref{sec:features}; ablation with third-stage features and with the last-layer gradient in Section~\ref{sec:scores} and Appendix~\ref{app:emb}.\\
+3 & Which difficulty metrics do related works use, how do they work, and is ours the same formulation? & Section 2 and Appendix~\ref{app:scores}; measured agreement between the scores in Appendix~\ref{app:scoresfull}.\\
+4 & For the planned loss-variance score: what is the motivation and what do we expect; is the variance of easy examples higher or lower? & Section~\ref{sec:scores} and Appendix~\ref{app:scoresfull}: the experiment was run. Easy examples have lower loss variance; the score orders the half of the pool that has no forgetting event; detrending does not change the ordering.\\
+5 & An example of two inputs with the same number of forgetting events and different loss trajectories; would one not keep both? & Figure~\ref{fig:traj}(b). Whether both are kept is decided by the coverage term, not by the score (Appendix~\ref{app:scoresfull}); accuracy with the trajectory score in Table~\ref{tab:scores}.\\
+6 & Which examples differ between FL + difficulty and coverage only; are some dropped? & Section~\ref{sec:what} and Figure~\ref{fig:select}: overlap, difficulty and typicality of the dropped and added examples, with images.\\
+7 & Is the selection CRAIG, or facility location on embeddings? & Section 2: facility location on embeddings, selected once, unweighted. CRAIG's ingredients are tested: gradient similarity with and without its weights (Appendix~\ref{app:emb}), and weights on feature-space subsets (Table~\ref{tab:weights}).\\
+& Limitations we listed ourselves on the slides & More budgets (Figure~\ref{fig:sweep}); direct comparison with Moderate, CCS, D2 and Cartography (Table~\ref{tab:lit}); two further proxies and more seeds to quantify uncertainty (Table~\ref{tab:main}).\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Cost, and what did not help}\label{app:cost}
+\textbf{Cost.} Greedy selection takes 8.6\,s at 10\% and 25.3\,s at 30\% for the whole pool. The cost is the proxy run
+(11.8 minutes), which makes the 10\% pipeline cost roughly 40\% of a full training run (about 39 minutes). A proxy
+trained for 10 epochs (2 minutes) costs 2.5 points at 10\% and 0.2 at 30\% (Table~\ref{tab:cost}).
+\textbf{What did not help} (Appendix~\ref{app:orig}). Re-selecting the subset every 20 epochs with our criterion reaches
+$84.9\pm1.0\%$, against $85.6\pm0.8\%$ when the new subset is drawn at random: the gain over a fixed subset comes from
+seeing about 60\% of the pool, not from the criterion. A concave bonus, the form used by CAL-SDS2, and CRAIG-style
+weights on the feature-space subset are within seed noise of the plain version. The easy/hard bonus of our proposal has
+its better direction where we hypothesized (easy at 10\%, hard at 30\%) but stays below random at 10\%; the mid target
+supersedes it.
+
+\section{Other difficulty scores: full results}\label{app:scoresfull}
+
+\begin{figure}[h]
+\centering\includegraphics[width=0.9\linewidth]{figures/fig3_trajectory.pdf}
+\caption{Loss-trajectory scores on the second proxy (45,000 examples, 60 epochs). (a) Detrended loss variance of the
+examples with a given number of forgetting events: median, 25--75\% and 5--95\% bands. (b) Loss trajectories of two
+training images of the same class with two forgetting events each. (c) Within-class Spearman correlation of each score
+with the forgetting score.}
+\label{fig:traj}
+\end{figure}
+
+We had planned to test the variance of each example's loss over the proxy run as a difficulty score, with and without
+removing a fitted trend. The second proxy stores all 60 losses of every example, which lets us answer the questions
+raised about this plan.
+
+\textbf{Is the variance of easy examples higher or lower?} Lower. The loss of an easy example falls to zero within a few
+epochs; that of a hard example stays high and jumps every time the example is forgotten. The median detrended variance
+grows from 0.022 for examples with no forgetting event to 0.74 for those with twelve or more (Figure~\ref{fig:traj}a).
+Loss variance is thus another monotone measure of difficulty rather than a separate axis: its within-class rank
+correlation is 0.76 with the forgetting score and 0.96 with the mean loss (Figure~\ref{fig:traj}c). Detrending changes
+almost nothing ($\rho=0.996$ between raw and detrended variance). Cartography's variability is almost the same ordering
+as the mean loss here ($\rho=0.99$): on clean CIFAR-10 every example of the pool is classified correctly at some point
+of the proxy run, so the group with high loss and low variability, the ``hard-to-learn'' region that separates
+variability from difficulty on noisier data, is nearly empty. Raw and detrended variance order the examples nearly
+identically because most of every trajectory's variance comes from its first few epochs, which a straight line does not
+remove.
+
+\textbf{Same count, different trajectories.} This is where the trajectory adds information. 48.9\% of the pool has no
+forgetting event at all, so the forgetting score cannot order these examples (we break ties by mean loss), while their
+variance spans three orders of magnitude; Figure~\ref{fig:traj}(b) shows two ships with two events each whose loss
+variances differ by a factor of about 30.
+
+\begin{table}[h]
+\caption{Replacing the forgetting rank by another score, with $m$, $\lambda$ and the band left as chosen for
+forgetting. $\rho$: within-class Spearman correlation with the forgetting score of the same proxy ($\ddagger$: of the
+third proxy; the fourth proxy's trajectories were not kept). Test accuracy (\%); three seeds, one seed for the scores
+other than forgetting at 30\%.}\label{tab:scores}
+\centering\small
+\setlength{\tabcolsep}{3pt}\begin{tabular}{llccccc}
+\toprule
+& & & \multicolumn{2}{c}{10\% budget} & \multicolumn{2}{c}{30\% budget}\\
+\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+& Difficulty score & $\rho$ & FL + mid & pre-filter & FL + mid & pre-filter\\
+\midrule
+\multirow{2}{*}{First proxy} & Forgetting & -- & 79.9\pmsd{1.2} & 76.4\pmsd{1.2} & 90.3\pmsd{0.1} & 90.1\pmsd{0.4}\\
+& EL2N (3 runs, epoch 10) & 0.79 & 77.5\pmsd{3.4} & 77.2\pmsd{0.7} & 89.9\pmsd{0.1} & 89.2\pmsd{0.2}\\
+\midrule
+\multirow{3}{*}{Second proxy} & Forgetting & -- & 78.5\pmsd{0.8} & 76.5\pmsd{0.6} & -- & --\\
+& Loss variance & 0.76 & 74.7\pmsd{2.2} & 74.2\pmsd{1.4} & -- & --\\
+& Detrended loss variance & 0.75 & 72.9\pmsd{2.8} & 73.9\pmsd{1.7} & -- & --\\
+\midrule
+\multirow{3}{*}{Fourth proxy} & Forgetting & -- & 77.8\pmsd{2.4} & 75.2\pmsd{2.1} & 90.6\pmsd{0.3} & 89.6\pmsd{0.5}\\
+& Loss variance & 0.76$^\ddagger$ & -- & -- & 90.3 & 90.1\\
+& Dynamic uncertainty~\citep{he2024dynunc} & 0.87$^\ddagger$ & 75.0\pmsd{1.8} & 77.2\pmsd{0.4} & 90.4 & 90.1\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Does loss variance select better subsets?} Not with the settings chosen for forgetting. With the loss-variance
+rank in place of the forgetting rank and $m$, $\lambda$ and the band unchanged, FL + mid bonus falls from
+$78.5\pm0.8\%$ to $74.7\pm2.2\%$ at the 10\% budget and the pre-filter from $76.5\pm0.6\%$ to $74.2\pm1.4\%$
+(Table~\ref{tab:scores}); the detrended variance is no better. Each difference alone is at the edge of what three
+seeds can resolve (Welch $p=0.081$ for FL + mid), but all four comparisons point the same way. The two scores agree
+about the extremes and disagree in the middle of the range, which is where we select: of the examples chosen with a
+loss-variance target of $m=0.5$, only 39\% have a forgetting rank between 0.4 and 0.6, against 82\% with the forgetting
+target, and 17\% have a forgetting rank above 0.7, against 3\%. A middle band of loss variance reaches further into the
+often-forgotten examples, which are the ones that hurt at this budget. Moving the target does not change the picture:
+on the fourth proxy, difficulty windows ranked by loss variance reach $73.3\pm2.1\%$, $75.6\pm1.7\%$ and $70.6\pm5.8\%$
+at $m=0.25$, 0.5 and 0.75, against $73.9\pm2.0\%$, $76.3\pm2.4\%$ and $63.5\pm3.3\%$ for windows of the forgetting
+rank. At the two targets that work, the scores are within one point of each other. At $m=0.75$, where both are poor,
+the loss-variance window is higher, but with standard deviations of three to six points the difference is not
+significant (Welch $p=0.16$). No loss-variance target beats the best forgetting window. Dynamic uncertainty, run on the
+fourth proxy, gives a mixed picture: $75.0\pm1.8\%$ against $77.8\pm2.4\%$ with the forgetting rank for FL + mid, but
+$77.2\pm0.4\%$ against $75.2\pm2.1\%$ for the pre-filter, and neither difference is significant with three seeds (Welch
+$p=0.18$ and 0.24). No trajectory score is consistently better than the forgetting count, so we keep the forgetting
+rank. The answer to ``wouldn't you keep both examples of such a pair?'' is that in our objective this is decided by the
+coverage term, not by the difficulty score: two examples with the same difficulty are both selected when neither
+represents the other in feature space.
+
+\section{Embedding ablation: full results}\label{app:emb}
+\begin{table}[h]
+\caption{Embedding used for the coverage term; the difficulty ranks are unchanged. Test accuracy (\%); three seeds at
+10\%, one seed at 30\% except for the default row.}\label{tab:emb}
+\centering\small
+\setlength{\tabcolsep}{3pt}\begin{tabular}{llcccc}
+\toprule
+& & \multicolumn{2}{c}{10\% budget} & \multicolumn{2}{c}{30\% budget}\\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+& Embedding and similarity & FL only & FL + mid & FL only & FL + mid\\
+\midrule
+\multirow{3}{*}{Second proxy} & Penultimate layer, cosine (default) & 67.5\pmsd{3.2} & 78.5\pmsd{0.8} & -- & --\\
+& Third stage, cosine & 70.7\pmsd{4.1} & 77.7\pmsd{2.2} & -- & --\\
+& Last-layer gradient $p-y$, Euclidean & 55.6\pmsd{4.4} & 64.1\pmsd{6.5} & -- & --\\
+\midrule
+\multirow{4}{*}{Fourth proxy} & Penultimate layer, cosine (default) & 68.8\pmsd{3.5} & 77.8\pmsd{2.4} & 89.2\pmsd{0.1} & 90.6\pmsd{0.3}\\
+& Third stage, cosine & -- & -- & 90.0 & 90.7\\
+& Last-layer gradient $p-y$, Euclidean & 51.2\pmsd{2.0} & 65.1\pmsd{3.4} & 89.1 & 89.8\\
+& \quad the same, trained with CRAIG's weights & 39.1\pmsd{0.5} & -- & 74.1 & --\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two questions from the presentation concern the coverage term: why the penultimate layer, and whether this is CRAIG. It
+is not CRAIG. CRAIG~\citep{mirzasoleiman2020craig} runs facility location on distances between per-example gradients
+(in practice the last-layer gradient $p_i-y_i$), weights each selected example by the number of examples it represents,
+and re-selects during training, so that the weighted gradient of the subset tracks the full gradient. Ours is a
+one-shot, unweighted selection in feature space. Table~\ref{tab:emb} swaps the embedding and keeps everything else.
+
+\textbf{Layer.} Features from the third residual stage give the same accuracy as the penultimate layer within seed
+noise, for plain facility location ($70.7\pm4.1\%$ against $67.5\pm3.2\%$) and with the mid bonus ($77.7\pm2.2\%$
+against $78.5\pm0.8\%$), so the results do not hinge on the layer. One difference is worth noting: in the earlier layer
+facility location has no preference for hard examples (mean forgetting rank of its subset 0.49, against 0.58 in the
+penultimate layer). The often-forgotten examples are outliers in the layer where the network has pulled each class
+together, and not yet one stage earlier.
+
+\textbf{Gradient embedding.} Facility location on the last-layer gradients of the proxy after 10 epochs, with CRAIG's
+similarity (a constant minus the Euclidean distance), is far worse: $55.6\pm4.4\%$ at 10\% with the second proxy and
+$51.2\pm2.0\%$ with the fourth, 11.9 and 17.6 points below feature-space facility location. The mid bonus, with
+$\lambda$ not re-tuned for this similarity, repairs it only in part ($64.1\pm6.5\%$ and $65.1\pm3.4\%$). The subsets
+show why: 30\% of the selected examples come from the hardest tenth of their class and 52\% from the hardest fifth,
+against 1\% from the easiest tenth. In gradient space every well-fitted example has $p-y\approx0$, so the easy majority
+of a class collapses to one point that a few representatives cover, while each poorly fitted example keeps a large
+gradient of its own. Covering gradient space is therefore, to a large extent, selecting hard examples. CRAIG compensates
+with its weights, which make the few representatives of the easy mass count for all of it, and by re-selecting as the
+gradients change. On a one-shot subset the weights alone make things worse: with the fourth proxy, multiplying the loss
+of each selected example by its CRAIG weight lowers the accuracy from $51.2\pm2.0\%$ to $39.1\pm0.5\%$. The weights are
+very uneven (the 1\% of the selected examples with the largest weights carry 40\% of the total, and the largest weight
+is 158 times the mean), so the weighted loss is dominated by a few dozen images. They estimate the full gradient at the
+parameters where they were computed; they are not meant for 200 epochs of training from scratch on a fixed subset, which
+is why CRAIG re-selects. At 30\% the choice of embedding hardly matters (all three are within a point of each other,
+one seed), but the weights still cost 15 points. One-shot coverage of gradient space is thus not a substitute for
+feature-space coverage at a small budget, with or without the weights.
