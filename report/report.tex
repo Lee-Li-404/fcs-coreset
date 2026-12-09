@@ -76,7 +76,7 @@ Appendix~\ref{app:ta} maps the questions raised at our presentation to their ans
 within $(1-1/e)$ of the best subset of the same size~\citep{nemhauser1978,mirzasoleiman2015lazier};
 \citet{wei2015fass} use it for data subset selection. CRAIG~\citep{mirzasoleiman2020craig} applies it to
 gradients: it selects, per class, the subset whose weighted gradient sum best approximates the full gradient
-(in practice the last-layer gradient $p-y$), weights each selected example by the number of examples it
+(in practice the loss gradient w.r.t.\ the logits, $p-y$), weights each selected example by the number of examples it
 represents, and re-selects during training~\citep[see also][]{yang2023crest,killamsetty2021gradmatch}. Our
 coverage term uses fixed features of a proxy network, selected once and trained without weights.
 
@@ -193,8 +193,8 @@ FL + mid bonus (ours) & \textbf{79.9}\pmsd{1.2} & \textbf{78.5}\pmsd{0.8} & \tex
 numbers. Every subset is trained with one recipe:
 ResNet-18 from scratch, 200 epochs over the subset, batch 256, SGD with Nesterov momentum, learning rate 0.1
 with cosine decay, weight decay $5\times10^{-4}$, crop and flip (Appendix~\ref{app:details}). SGD steps are thus
-proportional to the budget (CCS, D2 and BWS train for as many iterations as the full data, so their published
-numbers are not comparable). The whole pool gives 94.4\%.
+proportional to the budget (published results of other methods use other training budgets
+and are not directly comparable). The whole pool gives 94.4\%.
 \textbf{Proxies and protocol.} The proxy (93.58\% test accuracy, 11.8 minutes on a T4) is trained once.
 $\lambda\in\{0.001,0.01,0.02,0.05\}$, $m\in\{0.25,0.5,0.75\}$ and the filter direction are chosen with one
 validation run per configuration; the chosen configurations and the baselines are then trained with three
@@ -259,7 +259,7 @@ class (nearest-selected-neighbour similarity 0.9645 against 0.9672).
 monotone measure of difficulty ($\rho=0.76$ with forgetting). Swapped in with all settings unchanged, it lowers FL + mid
 from $78.5\pm0.8\%$ to $74.7\pm2.2\%$ at 10\%; EL2N and dynamic uncertainty are no consistent improvement either
 (Appendix~\ref{app:scoresfull}). \textbf{Embeddings.} Third-stage features match the penultimate layer within noise;
-facility location on CRAIG's last-layer gradients fails at 10\% ($51.2$--$55.6\%$), because well-fitted examples all
+facility location on CRAIG's logit gradients $p-y$ fails at 10\% ($51.2$--$55.6\%$), because well-fitted examples all
 have $p-y\approx0$ and covering gradient space mostly selects hard ones (Appendix~\ref{app:emb}).
 
 \begin{table}[t]

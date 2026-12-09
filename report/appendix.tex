@@ -37,7 +37,7 @@ Forgetting~\citep{toneva2019forgetting} & number of epochs $t$ with example $i$ 
 EL2N~\citep{paul2021el2n} & $\|p_i^{(t)}-\mathrm{onehot}(y_i)\|_2$ at an early epoch, averaged over several runs & keep the largest; tested here (Table~\ref{tab:scores})\\
 AUM~\citep{pleiss2020aum} & mean over epochs of the true-class logit minus the largest other logit (dynamics) & find mislabelled data; score used by CCS\\
 Confidence, variability~\citep{swayamdipta2020cartography} & mean and standard deviation over epochs of $p^{(t)}_{i,y_i}$ (dynamics) & keep high-variability (``ambiguous'') examples; tested here (Table~\ref{tab:lit})\\
-VoG~\citep{agarwal2022vog} & variance over checkpoints of the gradient of the true-class logit w.r.t.\ the input pixels, averaged over pixels & rank by difficulty, audit data\\
+VoG~\citep{agarwal2022vog} & per-pixel variance over checkpoints of the gradient of the true-class logit w.r.t.\ the input, averaged over pixels and normalized by the class mean and standard deviation & rank by difficulty, audit data\\
 Dynamic uncertainty~\citep{he2024dynunc} & standard deviation of $p^{(t)}_{i,y_i}$ inside a sliding window of epochs, averaged over windows (dynamics) & keep the largest\\
 TDDS~\citep{zhang2024tdds} & variability, over windows of epochs, of each example's contribution to the change of the loss (dynamics) & keep the largest\\
 Distance to class centre~\citep{xia2023moderate} & $\|z_i-\bar z_{y_i}\|_2$ in feature space (no dynamics) & keep those nearest the median\\
@@ -226,7 +226,7 @@ like the forgetting score.
 
 \textbf{Embeddings.} ``Penultimate'' is the 512-dimensional pooled output of the fourth stage, with the similarity of
 Eq.~\ref{eq:sim}. ``Third stage'' is the 256-dimensional pooled output of the third stage, same similarity.
-``Last-layer gradient'' is $g_i=\mathrm{softmax}(f(x_i))-\mathrm{onehot}(y_i)\in\mathbb{R}^{10}$ after epoch 10 of the
+``Logit gradient'' is the loss gradient w.r.t.\ the logits, $g_i=\mathrm{softmax}(f(x_i))-\mathrm{onehot}(y_i)\in\mathbb{R}^{10}$ after epoch 10 of the
 second proxy (the point at which EL2N is usually measured; after 60 epochs the proxy fits the pool and $g_i\approx0$
 for most examples), with the similarity CRAIG uses, a constant minus the Euclidean distance, rescaled to $[0,1]$:
 $\simf(i,j)=1-\|g_i-g_j\|/\max_{i',j'}\|g_{i'}-g_{j'}\|$ inside each class. For the row ``with CRAIG's weights'' the
@@ -236,13 +236,13 @@ selected example in this gradient space it is, scaled to mean one; the subset is
 \textbf{Baselines from the literature.} All are our re-implementations from the papers' descriptions, with the scores
 and features of the fourth proxy and our training recipe. Their hyperparameters at the 10\% budget were chosen with
 the third proxy, on the seed-0 validation accuracy of the grids given below, and the chosen configuration was then run
-with three seeds on the fourth. Moderate coreset~\citep{xia2023moderate}: per class, the $k_c$ examples whose
+with three seeds on the fourth. Moderate coreset~\citep{xia2023moderate}, adapted: per class, the $k_c$ examples whose
 Euclidean distance to the class mean of the penultimate features is closest to the class median of that distance
 (the authors' code uses the coordinate-wise median feature vector as the centre and a band over the whole dataset).
 Cartography, ambiguous~\citep{swayamdipta2020cartography}: per class, the $k_c$ examples with the largest
 variability. CCS~\citep{zheng2023ccs}, Algorithm 1 of the paper, on the whole pool with the forgetting count as the
 score: remove the fraction $\beta$ of hardest examples, cut the remaining score range into 50 intervals of equal
-width, and visit the non-empty strata from the smallest to the largest, giving each the smaller of its size and an
+width, and visit the non-empty strata in increasing order of their number of examples, giving each the smaller of its size and an
 equal share of the remaining budget, sampled uniformly. $\beta$ is chosen on validation accuracy. D2
 Pruning~\citep{maharana2024d2}, on the whole pool: an undirected $k$-nearest-neighbour graph on the
 $\ell_2$-normalized penultimate features; one round of forward message passing,
@@ -275,7 +275,7 @@ how the method relates to CRAIG. Table~\ref{tab:ta} maps each question to its an
 & Question & Response\\
 \midrule
 1 & How exactly is the similarity between two images computed? & Eq.~\ref{eq:sim} and Section~\ref{sec:features}: shifted cosine of penultimate-layer features of the proxy, inside each class.\\
-2 & Why the penultimate layer, and how was the layer chosen? & Rationale in Section~\ref{sec:features}; ablation with third-stage features and with the last-layer gradient in Section~\ref{sec:scores} and Appendix~\ref{app:emb}.\\
+2 & Why the penultimate layer, and how was the layer chosen? & Rationale in Section~\ref{sec:features}; ablation with third-stage features and with the logit gradient in Section~\ref{sec:scores} and Appendix~\ref{app:emb}.\\
 3 & Which difficulty metrics do related works use, how do they work, and is ours the same formulation? & Section 2 and Appendix~\ref{app:scores}; measured agreement between the scores in Appendix~\ref{app:scoresfull}.\\
 4 & For the planned loss-variance score: what is the motivation and what do we expect; is the variance of easy examples higher or lower? & Section~\ref{sec:scores} and Appendix~\ref{app:scoresfull}: the experiment was run. Easy examples have lower loss variance; the score orders the half of the pool that has no forgetting event; detrending does not change the ordering.\\
 5 & An example of two inputs with the same number of forgetting events and different loss trajectories; would one not keep both? & Figure~\ref{fig:traj}(b). Whether both are kept is decided by the coverage term, not by the score (Appendix~\ref{app:scoresfull}); accuracy with the trajectory score in Table~\ref{tab:scores}.\\
@@ -389,11 +389,11 @@ represents the other in feature space.
 \midrule
 \multirow{3}{*}{Second proxy} & Penultimate layer, cosine (default) & 67.5\pmsd{3.2} & 78.5\pmsd{0.8} & -- & --\\
 & Third stage, cosine & 70.7\pmsd{4.1} & 77.7\pmsd{2.2} & -- & --\\
-& Last-layer gradient $p-y$, Euclidean & 55.6\pmsd{4.4} & 64.1\pmsd{6.5} & -- & --\\
+& Logit gradient $p-y$, Euclidean & 55.6\pmsd{4.4} & 64.1\pmsd{6.5} & -- & --\\
 \midrule
 \multirow{4}{*}{Fourth proxy} & Penultimate layer, cosine (default) & 68.8\pmsd{3.5} & 77.8\pmsd{2.4} & 89.2\pmsd{0.1} & 90.6\pmsd{0.3}\\
 & Third stage, cosine & -- & -- & 90.0 & 90.7\\
-& Last-layer gradient $p-y$, Euclidean & 51.2\pmsd{2.0} & 65.1\pmsd{3.4} & 89.1 & 89.8\\
+& Logit gradient $p-y$, Euclidean & 51.2\pmsd{2.0} & 65.1\pmsd{3.4} & 89.1 & 89.8\\
 & \quad the same, trained with CRAIG's weights & 39.1\pmsd{0.5} & -- & 74.1 & --\\
 \bottomrule
 \end{tabular}
@@ -401,7 +401,7 @@ represents the other in feature space.
 
 Two questions from the presentation concern the coverage term: why the penultimate layer, and whether this is CRAIG. It
 is not CRAIG. CRAIG~\citep{mirzasoleiman2020craig} runs facility location on distances between per-example gradients
-(in practice the last-layer gradient $p_i-y_i$), weights each selected example by the number of examples it represents,
+(in practice the loss gradient w.r.t.\ the logits, $p_i-y_i$), weights each selected example by the number of examples it represents,
 and re-selects during training, so that the weighted gradient of the subset tracks the full gradient. Ours is a
 one-shot, unweighted selection in feature space. Table~\ref{tab:emb} swaps the embedding and keeps everything else.
 
@@ -412,7 +412,7 @@ facility location has no preference for hard examples (mean forgetting rank of i
 penultimate layer). The often-forgotten examples are outliers in the layer where the network has pulled each class
 together, and not yet one stage earlier.
 
-\textbf{Gradient embedding.} Facility location on the last-layer gradients of the proxy after 10 epochs, with CRAIG's
+\textbf{Gradient embedding.} Facility location on the logit gradients of the proxy after 10 epochs, with CRAIG's
 similarity (a constant minus the Euclidean distance), is far worse: $55.6\pm4.4\%$ at 10\% with the second proxy and
 $51.2\pm2.0\%$ with the fourth, 11.9 and 17.6 points below feature-space facility location. The mid bonus, with
 $\lambda$ not re-tuned for this similarity, repairs it only in part ($64.1\pm6.5\%$ and $65.1\pm3.4\%$). The subsets
