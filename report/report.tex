@@ -86,8 +86,8 @@ confidence and variability~\citep{swayamdipta2020cartography}, VoG~\citep{agarwa
 uncertainty~\citep{he2024dynunc} and TDDS~\citep{zhang2024tdds} (definitions in Appendix~\ref{app:scores}); a
 small proxy suffices~\citep{coleman2020svp}.
 
-\textbf{Which difficulty to keep.} Keeping only the hardest examples works at low pruning rates and
-collapses at high ones~\citep{toneva2019forgetting,paul2021el2n,guo2022deepcore}; the best examples move
+\textbf{Which difficulty to keep.} Keeping only the hardest examples works at low pruning
+rates~\citep{toneva2019forgetting,paul2021el2n} and collapses at high ones~\citep{paul2021el2n,guo2022deepcore}; the best examples move
 from easy to hard as the amount of data grows~\citep{sorscher2022beyond}. Moderate
 coresets~\citep{xia2023moderate} keep examples at a median distance from the class centre.
 BWS~\citep{choi2024bws} keeps one contiguous window of the forgetting ranking, in the middle at 10\% on
@@ -98,10 +98,9 @@ it measures what feature-space coverage adds.
 samples the rest uniformly over strata of the difficulty score: it covers the range of difficulty, not the
 feature space. D2 Pruning~\citep{maharana2024d2} passes difficulty scores along a nearest-neighbour graph
 and selects greedily while down-weighting neighbours of selected examples. Closest to ours is
-CAL-SDS2~\citep{das2023cal}, which maximizes facility location plus $\lambda\log(1+\sum_{j\in S}h_j)$ with
-$h_j$ the predictive entropy, a concave bonus that always rewards uncertain examples. We do not claim the
-combination of facility location with a difficulty term; we add the target of the bonus as a variable, a
-hard-constraint version (the pre-filter), and measurements of when each part helps.
+CAL-SDS2~\citep{das2023cal}, which chooses replay examples in continual active learning by maximizing facility location plus $\lambda\log(1+\sum_{j\in S}h_j)$ with
+$h_j$ the predictive entropy, a concave bonus that always rewards uncertain examples. Our additions are the target $m$, the pre-filter, and
+measurements of when each part helps.
 
 \section{Problem formulation}
 Let $V=\{(x_i,y_i)\}_{i=1}^N$ be the selection pool, $V_c$ the examples of class $c$ and $n_c=|V_c|$. For a
@@ -146,12 +145,10 @@ For every $\lambda\ge0$ and $m\in[0,1]$, $F_{\lambda,m}$ is monotone submodular 
 Greedy selection of $k$ elements therefore attains at least $(1-1/e)$ of the maximum of $F_{\lambda,m}$ over
 subsets of size $k$~\citep{nemhauser1978}.
 \end{proposition}
-The proof is in Appendix~\ref{app:proof}. The guarantee concerns the value of $F_{\lambda,m}$, not the accuracy
-of the model trained on $S$; whether a high value is useful is the empirical question of Section~\ref{sec:exp}.
+The proof is in Appendix~\ref{app:proof}; the guarantee concerns $F_{\lambda,m}$, not test accuracy.
 \textbf{Greedy.} In each of $k$ steps we add the candidate $j$ with the largest gain
 $\frac{1}{|V|}\sum_i\max\{0,\simf(i,j)-c_i\}+\frac{\lambda}{k}b_j$, where $c_i$ is the current best similarity
-of $i$ to the selected set (Algorithm~\ref{alg}); all gains of a step are computed at once on the GPU. The
-coverage gain of a candidate shrinks as its neighbourhood is covered while its bonus stays the same, so
+of $i$ to the selected set (Algorithm~\ref{alg}); all gains of a step are computed at once on the GPU. Coverage gains shrink while bonuses do not, so
 coverage decides the early picks and the bonus the late ones.
 
 \subsection{Pre-filter and variants}
@@ -232,8 +229,8 @@ examples nearest to $m$ in each class); orange: FL + mid bonus; lines: random an
 \textbf{The best window moves from easy to hard} (Figure~\ref{fig:sweep}). At 2\% the two easiest windows are
 best ($47.6\pm0.4\%$ for $m=0$ and $47.4\pm2.9\%$ for $m=0.25$, against $42.0\pm2.1\%$ for random); at 5\% it is
 $m=0.25$ ($62.0\pm2.8\%$, random $55.6\pm2.5\%$); at 10\% and 20\% $m=0.5$, and at 30\% $m=0.75$. A wrong
-side is costly: at 5\% the window at $m=0.75$ is 15.1 points below the one at $m=0.25$. This is the shift that
-\citet{sorscher2022beyond} predict.
+side is costly: at 5\% the window at $m=0.75$ is 15.1 points below the one at $m=0.25$. This is consistent with
+\citet{sorscher2022beyond}.
 \textbf{Facility location changes sides.} Plain facility location is above random at 2\% ($44.4\pm0.5\%$),
 level at 5\%, clearly below at 10\% and level again at 30\%. The mean forgetting rank of the examples it
 selects rises with the budget: 0.45, 0.50, 0.58, 0.64 and 0.65 at 2, 5, 10, 20 and 30\% (0.5 is neutral).
@@ -290,7 +287,7 @@ FL + mid bonus (ours) & \textbf{77.8}\pmsd{2.4} & 90.6\pmsd{0.3}\\
 
 \subsection{Comparison with methods from the literature}
 Table~\ref{tab:lit} compares four published rules (our re-implementations, tuned with the third proxy). At 10\%,
-rules that favour the hardest examples fail (Cartography ``ambiguous'' 33.8\%, whole-pool D2 56.5\%) and
+rules that favour hard or ambiguous examples fail (Cartography ``ambiguous'' 33.8\%, whole-pool D2 56.5\%) and
 Moderate is slightly below random; rules that first drop the hardest examples work (CCS 75.0\%, per-class D2
 75.6\%). FL + mid (77.8\%) is 2.2--2.8 points above these, but not significantly (Welch $p=0.32$ against CCS).
 At 30\% CCS ($\beta=0.1$) reaches 91.7\%, 0.8 points above the window: it drops the hardest tenth and samples

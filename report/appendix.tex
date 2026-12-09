@@ -237,7 +237,8 @@ selected example in this gradient space it is, scaled to mean one; the subset is
 and features of the fourth proxy and our training recipe. Their hyperparameters at the 10\% budget were chosen with
 the third proxy, on the seed-0 validation accuracy of the grids given below, and the chosen configuration was then run
 with three seeds on the fourth. Moderate coreset~\citep{xia2023moderate}: per class, the $k_c$ examples whose
-Euclidean distance to the class mean of the penultimate features is closest to the class median of that distance.
+Euclidean distance to the class mean of the penultimate features is closest to the class median of that distance
+(the authors' code uses the coordinate-wise median feature vector as the centre and a band over the whole dataset).
 Cartography, ambiguous~\citep{swayamdipta2020cartography}: per class, the $k_c$ examples with the largest
 variability. CCS~\citep{zheng2023ccs}, Algorithm 1 of the paper, on the whole pool with the forgetting count as the
 score: remove the fraction $\beta$ of hardest examples, cut the remaining score range into 50 intervals of equal
@@ -255,7 +256,7 @@ graph of the remaining examples. The example command of the released code for a 
 $\beta=0.4$, $k=5$ and $\gamma_r=0.1$; we try $\beta\in\{0.3,0.4,0.5\}$ with these values and $\beta=0.4$ with $k=2$,
 $\gamma_r=0$. For CCS, $\beta\in\{0.1,0.3,0.5,0.7\}$. The chosen configurations at 10\% are $\beta=0.5$ for CCS,
 $k=2$, $\gamma_r=0$ for the whole-pool version and $\beta=0.4$, $k=2$, $\gamma_r=0$ for the per-class version. At
-30\% we ran one seed with $\beta\in\{0.1,0.2\}$ for CCS (0.1 is the value its authors use at 70\% pruning),
+30\% we ran one seed with $\beta\in\{0.1,0.2\}$ for CCS (0.1 is the value its authors use for CIFAR-10 at 70\% pruning),
 $\beta\in\{0,0.1\}$ with $k=5$, $\gamma_r=0.1$ for the per-class version of D2, and $k=1$, $\gamma_r=0.1$, the paper's
 setting at 70\% pruning, for the whole-pool version; the configuration shown is the one with the best validation
 accuracy of that same seed, which favours the baselines slightly. CCS and the whole-pool version of D2 select from the
