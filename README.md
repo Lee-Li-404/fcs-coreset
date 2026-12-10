@@ -12,7 +12,9 @@ while coverage is still measured over the whole class.
 
 This repo merges the team's two code lines (the v3.5 code behind the presentation and the extra
 experiments from the other branch) and adds the experiments planned for the final report. All of it
-runs from one entry point, `pipeline.py`, in groups, and resumes after an interruption. See **Planned** at the end for experiments still to add.
+runs from one entry point, `pipeline.py`, in groups, and resumes after an interruption. The experiments
+added after the presentation are in [`report_experiments/`](report_experiments/README.md), and the final
+report is in [`report/`](report/README.md).
 
 ## Quick start
 
@@ -108,37 +110,21 @@ docs/                presentation results and the v3.5 design notes
 - Hyperparameters (λ, direction, m, keep ratio) are chosen on validation accuracy with seed 0;
   test accuracy is reported over 3 seeds.
 
-## Planned (not implemented yet)
+## Experiments added for the final report
 
-### Loss variance as the difficulty signal
+Everything that this README used to list as planned or not included is now done and lives in
+[`report_experiments/`](report_experiments/README.md), with its own runner (`xrun.py`) and all results in
+`report_experiments/results.csv`:
 
-Replace the forgetting rank with scores from each example's per-epoch training loss on the proxy,
-keeping the same selection framework, and compare with forgetting.
+- **Loss-variance scores** (mean loss, loss variance, detrended loss variance) from per-epoch losses
+  stored by `traj.py`, compared with forgetting (`xrun.py --phase scores` and `--phase win`).
+- **Proxies 2-4**: three more proxies (`traj.py --seed 1/2/3`) with the main table repeated on each
+  (`--phase main`).
+- **Budget sweep** at 2%, 5%, 10%, 20% and 30% (`--phase sweep`).
+- **Embedding ablation**: third-stage features and CRAIG's logit gradients, with and without CRAIG's
+  weights (`--phase emb`).
+- **Other scores**: Cartography confidence / variability and dynamic uncertainty (`fcs/scores.py`).
+- **Literature baselines**: Moderate coreset, Cartography (ambiguous), CCS and D2 Pruning
+  (`fcs/extra.py`, `--phase lit`).
 
-- **Scores:** mean loss over epochs; loss variance over epochs (Data Maps-style variability);
-  detrended variance (variance of the residuals after fitting a straight line to each example's
-  loss curve, so the steady decrease of a learnable example does not count as fluctuation).
-- **Settings:** at 10% and 30%, the chosen pre-filter, the best FL + mid setting and top-k mid at the
-  same m, each with forgetting and the three new scores, 3 seeds. Also report the within-class
-  Spearman correlation of each score with the forgetting rank.
-- **Goal:** test whether fluctuations in the loss carry information that forgetting counts do not.
-
-How to add it:
-1. `fcs/train.py`, `ForgettingTracker`: also store each example's loss per epoch (an
-   `[epochs, n]` float16 tensor, NaN where an example was not drawn that epoch because of
-   `drop_last`), and save it from `proxy.py` into `proxy.npz` (e.g. key `loss_traj`). The current
-   tracker only keeps the running mean loss (`loss_full`, already usable as the score `loss` via
-   `run.py --phase scorevar`).
-2. A function that turns `loss_traj` into the three scores (NaN-aware mean, variance, residual
-   variance of a per-example least-squares line).
-3. `run.py` `load_proxy`: add `rank_<score>` with `value_rank` and `features_<score>` = the 60-epoch
-   features, like `el2n`. Then a `RunConfig(..., scores=<score>)` uses it.
-4. `fcs/configs.py`: a function listing the runs above; `run.py`: a new `--phase`;
-   `pipeline.py`: a new group (needs `main`, `mid`); `analyze_extra.py`: a table.
-
-## Not included
-
-The later report-draft experiments that are not in either code line: proxies 2–4 (proxy variance),
-the embedding ablation (other layers, CRAIG gradients), Cartography confidence / variability and
-dynamic-uncertainty scores, and the literature baselines (Moderate, Cartography, CCS, D2 Pruning).
-Add them as new phases in `fcs/configs.py` + `run.py` and a group in `pipeline.py`.
+See [`report_experiments/README.md`](report_experiments/README.md) for how to run them.

@@ -1,7 +1,6 @@
 # Experiments added for the final report
 
-Code and results of the experiments that the README of this repository lists under
-"Planned" and "Not included": the loss-variance scores, three further proxies, the budget
+Code and results of the experiments added after the presentation: the loss-variance scores, three further proxies, the budget
 sweep, the embedding ablation (other layer, CRAIG's gradient similarity and weights) and the
 baselines from the literature. They were run on a Colab T4 on Dec 7-9, 2026 and are the
 source of every number in the report that does not come from the presentation.

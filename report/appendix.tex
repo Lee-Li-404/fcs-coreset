@@ -308,9 +308,8 @@ with the forgetting score.}
 \label{fig:traj}
 \end{figure}
 
-We had planned to test the variance of each example's loss over the proxy run as a difficulty score, with and without
-removing a fitted trend. The second proxy stores all 60 losses of every example, which lets us answer the questions
-raised about this plan.
+The second proxy stores the training loss of every example at all 60 epochs, from which the loss variance
+and its detrended version (Appendix~\ref{app:scores}) are computed.
 
 \textbf{Is the variance of easy examples higher or lower?} Lower. The loss of an easy example falls to zero within a few
 epochs; that of a hard example stays high and jumps every time the example is forgotten. The median detrended variance
