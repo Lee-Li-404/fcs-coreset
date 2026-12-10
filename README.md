@@ -11,10 +11,26 @@ the 40% of each class closest to the preferred difficulty and runs FL on those c
 while coverage is still measured over the whole class.
 
 This repo merges the team's two code lines (the v3.5 code behind the presentation and the extra
-experiments from the other branch) and adds the experiments planned for the final report. All of it
+experiments from the other branch) and adds the experiments of the final report. All of it
 runs from one entry point, `pipeline.py`, in groups, and resumes after an interruption. The experiments
 added after the presentation are in [`report_experiments/`](report_experiments/README.md), and the final
 report is in [`report/`](report/README.md).
+
+## Final report and main results
+
+The final report is [`report/report.pdf`](report/report.pdf) (source and build instructions in
+[`report/`](report/README.md)). In short, on CIFAR-10 with ResNet-18:
+
+- **Each signal alone fails at a small budget.** At 10%, plain facility location (66.8%) and keeping
+  only the hardest examples (46.6%) are both below a random subset (73.2%): coverage alone drifts
+  toward atypical, hard examples.
+- **A mid-difficulty target fixes it.** FL + mid bonus (m = 0.5) reaches 79.9% at 10% (first proxy)
+  and is the best method at 10% with all four proxies; the objective stays monotone submodular.
+- **Choosing the difficulty matters most.** A difficulty window alone is already 4.4 points above
+  random; coverage adds 1.8 ± 0.6 points on top at 10% (pooled over four proxies) and nothing at 30%.
+- **The right difficulty moves with the budget**: easy at 2-5%, middle at 10-20%, harder at 30%.
+- **Against published rules** (Moderate, Cartography, CCS, D2 Pruning; our re-implementations
+  under one recipe) the method is on par with the best at 10% and about one point behind CCS at 30%.
 
 ## Quick start
 
@@ -94,7 +110,10 @@ analyze.py, analyze_extra.py, report_tables.py   summaries, figures, LaTeX table
 bench_greedy.py      greedy scaling benchmark
 selftest.py          checks greedy against a slow reference, submodularity, limits (CPU, seconds)
 fcs/                 library: data (GPU-resident CIFAR + augmentation), model, train, select,
-                     configs (every experiment grid), utils (claims)
+                     configs (every experiment grid), utils (claims); scores.py (loss-trajectory
+                     scores) and extra.py (literature baselines) for the report experiments
+report_experiments/  experiments added after the presentation (xrun.py) and results.csv
+report/              final report: report.pdf, LaTeX source, figures
 docs/                presentation results and the v3.5 design notes
 ```
 
@@ -112,11 +131,11 @@ docs/                presentation results and the v3.5 design notes
 
 ## Experiments added for the final report
 
-Everything that this README used to list as planned or not included is now done and lives in
+These experiments are all implemented (they were listed as planned before) and live in
 [`report_experiments/`](report_experiments/README.md), with its own runner (`xrun.py`) and all results in
 `report_experiments/results.csv`:
 
-- **Loss-variance scores** (mean loss, loss variance, detrended loss variance) from per-epoch losses
+- **Loss-variance scores** (implemented; mean loss, loss variance, detrended loss variance) from per-epoch losses
   stored by `traj.py`, compared with forgetting (`xrun.py --phase scores` and `--phase win`).
 - **Proxies 2-4**: three more proxies (`traj.py --seed 1/2/3`) with the main table repeated on each
   (`--phase main`).
