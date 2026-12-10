@@ -48,8 +48,8 @@ topics of this course: submodular maximization, which selects representative sub
 guarantee, and training dynamics, which tell which examples are easy or hard to learn. We ask how to combine them.
 
 \textbf{Why is it hard?} The two natural strategies fail, in opposite ways. \emph{Difficulty only}: keeping
-the examples a model forgets most often~\citep{toneva2019forgetting} keeps mostly ambiguous and
-mislabelled images when the budget is small; at 10\% it reaches 46.6\% test accuracy in our setting,
+the examples a model forgets most often~\citep{toneva2019forgetting} can overrepresent ambiguous or
+potentially mislabelled images when the budget is small; at 10\% it reaches 46.6\% test accuracy in our setting,
 against 73.2\% for a random subset. \emph{Coverage only}: greedy facility location over
 features~\citep{wei2015fass,mirzasoleiman2020craig} avoids near-duplicates, yet at 10\% it reaches only
 66.8\%, also below random. Coverage is not neutral: once the dense parts of a class are covered, the
