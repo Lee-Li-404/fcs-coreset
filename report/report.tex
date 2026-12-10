@@ -51,15 +51,17 @@ guarantee, and training dynamics, which tell which examples are easy or hard to 
 the examples a model forgets most often~\citep{toneva2019forgetting} can overrepresent ambiguous or
 potentially mislabelled images when the budget is small; at 10\% it reaches 46.6\% test accuracy in our setting,
 against 73.2\% for a random subset. \emph{Coverage only}: greedy facility location over
-features~\citep{wei2015fass,mirzasoleiman2020craig} avoids near-duplicates, yet at 10\% it reaches only
+features~\citep{wei2015fass} discourages redundant selections, yet at 10\% it reaches only
 66.8\%, also below random. Coverage is not neutral: once the dense parts of a class are covered, the
 largest gains come from isolated, often-forgotten examples (Section~\ref{sec:what}).
 
 \textbf{Why hasn't it been solved before?} Methods that use difficulty alone have learned to avoid the
 extremes: the best contiguous window of the difficulty ranking moves from easy to hard as the budget
-grows~\citep{sorscher2022beyond,choi2024bws}, but a window cannot avoid redundancy in feature space.
+grows~\citep{choi2024bws}, but a window cannot avoid redundancy in feature space.
 Methods that combine difficulty with diversity cover the range of difficulty instead of the feature
-space~\citep{zheng2023ccs} or reward hard examples only~\citep{das2023cal,maharana2024d2}. What has not
+space~\citep{zheng2023ccs}, or prefer difficulty monotonically: CAL-SDS2 adds to facility location a bonus
+that grows with predictive uncertainty~\citep{das2023cal}, and D2 Pruning propagates difficulty scores over a
+feature-space graph~\citep{maharana2024d2}; neither can target a middle band. What has not
 been measured is whether a coverage objective becomes useful once its difficulty preference can be set,
 and at which budgets coverage adds anything to a well-placed window.
 
