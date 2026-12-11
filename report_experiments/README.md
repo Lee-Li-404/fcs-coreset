@@ -54,7 +54,8 @@ From this folder, on a GPU:
 | Top-k mid (window, m = 0.5) | 77.6 ± 2.5 | 76.4 ± 1.0 | 77.4 ± 2.3 | 76.3 ± 2.4 |
 | FL + mid (m = 0.5, λ = 0.02) | 79.9 ± 1.2 | 78.5 ± 0.8 | 78.4 ± 1.9 | 77.8 ± 2.4 |
 
-- FL + mid minus the window: +2.3, +2.1, +1.1, +1.5; pooled +1.8 ± 0.6. At 30% (proxies 1 and 4)
+- FL + mid minus the window: +2.3, +2.1, +1.1, +1.5; mean 1.75 (one-sided t-test over
+  the four proxies, p = 0.004). At 30% (proxies 1 and 4)
   the window is 0.2 to 0.5 above FL + mid.
 - Budget sweep (proxy 4): the best window is m = 0 to 0.25 at 2%, 0.25 at 5%, 0.5 at 10% and 20%,
   0.75 at 30%.

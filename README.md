@@ -27,7 +27,8 @@ The final report is [`report/report.pdf`](report/report.pdf) (source and build i
 - **A mid-difficulty target fixes it.** FL + mid bonus (m = 0.5) reaches 79.9% at 10% (first proxy)
   and is the best method at 10% with all four proxies; the objective stays monotone submodular.
 - **Choosing the difficulty matters most.** A difficulty window alone is already 4.4 points above
-  random; coverage adds 1.8 ± 0.6 points on top at 10% (pooled over four proxies) and nothing at 30%.
+  random; coverage adds +1.1 to +2.3 points on top at 10% with each of four proxies (mean 1.75; one-sided t-test
+  over proxies, p = 0.004) and nothing at 30%.
 - **The right difficulty moves with the budget**: easy at 2-5%, middle at 10-20%, harder at 30%.
 - **Against published rules** (Moderate, Cartography, CCS, D2 Pruning; our re-implementations
   under one recipe) the method is on par with the best at 10% and about one point behind CCS at 30%.

@@ -25,8 +25,8 @@
 Training on a small, well-chosen subset of the data saves most of the cost of training. Two intuitions guide
 how to choose it: the subset should \emph{cover} the data without near-duplicates, and it should keep the
 \emph{hard}, informative examples. On CIFAR-10 with ResNet-18 we find that at a 10\% budget each intuition on
-its own loses to a random subset, and that the two are linked: covering the data with facility location quietly
-picks atypical, hard-to-learn examples. Our fix is to make difficulty explicit. We add to facility location a
+its own loses to a random subset, and that the two are linked: on the network's penultimate features, facility
+location picks atypical, hard-to-learn examples. Our fix is to make difficulty explicit. We add to facility location a
 bonus for examples whose difficulty (measured by forgetting events) is close to a target $m$; the objective
 stays monotone submodular, so greedy selection keeps its $(1-1/e)$ guarantee. Aiming at medium difficulty gives
 79.9\% at 10\%, against 73.2\% for random and 66.8\% for facility location alone. Further experiments show
@@ -52,8 +52,8 @@ the examples a model forgets most often~\citep{toneva2019forgetting} can overrep
 potentially mislabelled images when the budget is small; at 10\% it reaches 46.6\% test accuracy in our setting,
 against 73.2\% for a random subset. \emph{Coverage only}: greedy facility location over
 features~\citep{wei2015fass} discourages redundant selections, yet at 10\% it reaches only
-66.8\%, also below random. Coverage is not neutral: once the dense parts of a class are covered, the
-largest gains come from isolated, often-forgotten examples (Section~\ref{sec:what}).
+66.8\%, also below random. Coverage is not neutral: on penultimate features, once the dense parts of a class
+are covered, the largest gains come from isolated, often-forgotten examples (Section~\ref{sec:what}).
 
 \textbf{Why hasn't it been solved before?} Methods that use difficulty alone have learned to avoid the
 extremes: the best contiguous window of the difficulty ranking moves from easy to hard as the budget
@@ -68,15 +68,11 @@ and at which budgets coverage adds anything to a well-placed window.
 \textbf{Our approach, results and limitations.} We greedily maximize facility location plus a bonus that is
 largest for examples whose within-class forgetting rank is near a target $m$ (Eq.~\ref{eq:obj}); the
 objective is monotone submodular for every target, and plain facility location, the easy and hard bonuses
-of our proposal and difficulty windows are special cases. Findings: (i)~a mid-difficulty target repairs facility location (79.9\% at
-10\%, 6.7 points above random; Table~\ref{tab:main}); (ii)~the best target moves from easy to hard as the
-budget grows from 2\% to 30\% (Figure~\ref{fig:sweep}); (iii)~coverage adds about two points to a
-well-placed difficulty window at 10\% and nothing at 30\%; (iv)~loss-variance scores and CRAIG's gradient
-embedding do not help. \emph{Limitations:} we test only one dataset with few label errors and one
-network; the difficulty scores come from a proxy model trained on all the data, which costs one full training
-run; with three seeds per setting, differences below about two points are not significant; and at 30\% CCS is
-about one point better than all our variants (Section~\ref{sec:concl}). Appendix~\ref{app:ta} answers the
-questions the TA raised at our presentation.
+of our proposal and difficulty windows are special cases. The objective combines known pieces; our main
+contribution is the measurement of how difficulty and coverage interact. Findings: a mid-difficulty target repairs facility location
+(Table~\ref{tab:main}); the best target moves from easy to hard as the budget grows (Figure~\ref{fig:sweep});
+coverage adds about two points to a well-placed window at 10\% and nothing at 30\%. Section~\ref{sec:concl}
+lists the limitations; Appendix~\ref{app:ta} answers the TA's questions from our presentation.
 
 \section{Related work}
 \textbf{Coverage by submodular selection.} Facility location is monotone submodular, so greedy selection is
@@ -153,7 +149,7 @@ subsets of size $k$~\citep{nemhauser1978}.
 The proof is in Appendix~\ref{app:proof}; the guarantee concerns $F_{\lambda,m}$, not test accuracy.
 \textbf{Greedy.} In each of $k$ steps we add the candidate $j$ with the largest gain
 $\frac{1}{|V|}\sum_i\max\{0,\simf(i,j)-c_i\}+\frac{\lambda}{k}b_j$, where $c_i$ is the current best similarity
-of $i$ to the selected set (Algorithm~\ref{alg}); all gains of a step are computed at once on the GPU. Coverage gains shrink while bonuses do not, so
+of $i$ to the selected set (Algorithm~\ref{alg}). Coverage gains shrink while bonuses do not, so
 coverage decides the early picks and the bonus the late ones.
 
 \subsection{Pre-filter and variants}
@@ -161,8 +157,6 @@ Instead of a soft bonus, the pre-filter restricts the candidates of greedy to a 
 (the easiest, the hardest, or the middle $\rho=40\%$ of the class) and maximizes plain $\FL$ over $A$, with
 coverage still measured over the whole class. Only $|V|\times|A|$ similarities are needed, which cuts time
 and memory; this is the filter-then-select structure of FASS~\citep{wei2015fass} with the band as a variable.
-Because difficulty enters only through a rank and features only through $\simf$, either can be swapped
-(Section~\ref{sec:scores}).
 
 \begin{table}[t]
 \caption{Test accuracy (\%) on CIFAR-10, mean $\pm$ std over training seeds; full data: 94.4\%. Proxy 1: the
@@ -194,16 +188,14 @@ FL + mid bonus (ours) & \textbf{79.9}\pmsd{1.2} & \textbf{78.5}\pmsd{0.8} & \tex
 \section{Experiments}\label{sec:exp}
 \subsection{Setup}
 \textbf{Data and training.} CIFAR-10; 500 training images per class are held out for validation and the other
-45,000 form the selection pool. Validation accuracy is used only for choices, test accuracy only for reported
-numbers. Every subset is trained with one recipe:
-ResNet-18 from scratch, 200 epochs over the subset, batch 256, SGD with Nesterov momentum, learning rate 0.1
+45,000 form the selection pool. Validation accuracy is used for choices, test accuracy for reported numbers.
+Every subset is trained with one recipe: ResNet-18 from scratch, 200 epochs over the subset, batch 256, SGD with Nesterov momentum, learning rate 0.1
 with cosine decay, weight decay $5\times10^{-4}$, crop and flip (Appendix~\ref{app:details}). SGD steps are thus
-proportional to the budget (published results of other methods use other training budgets
-and are not directly comparable). The whole pool gives 94.4\%.
+proportional to the budget, unlike in some published results. The whole pool gives 94.4\%.
 \textbf{Proxies and protocol.} The proxy (93.58\% test accuracy, 11.8 minutes on a T4) is trained once.
 $\lambda\in\{0.001,0.01,0.02,0.05\}$, $m\in\{0.25,0.5,0.75\}$ and the filter direction are chosen with one
 validation run per configuration; the chosen configurations and the baselines are then trained with three
-seeds (mean and standard deviation of test accuracy). After the presentation we trained three more proxies
+seeds. After the presentation we trained three more proxies
 with other seeds and repeated the main comparison with each; comparisons are made within one proxy.
 
 
@@ -213,11 +205,14 @@ Table~\ref{tab:main} supports four conclusions, each of which holds with every p
 points below random, keeping only the hardest examples collapses to below 47\%, and keeping the easiest, or the
 easy/hard bonus of our proposal, also stays below random.
 \textbf{(2) Aiming at medium difficulty fixes it.} With $m=0.5$ the same objective becomes the best method at
-10\%: 79.9\% with the first proxy, 6.7 points above random ($p=0.021$) and 13 above facility location alone.
+10\%: 79.9\% with the first proxy, 6.7 points above random (Welch test over seeds, $p=0.021$) and 13 above
+facility location alone.
 \textbf{(3) Choosing the difficulty matters most; coverage adds a little on top.} The difficulty window alone
-(top-$k$ mid) is already 4.4 points above random. Adding coverage raises it by about two more points at 10\%
-($1.8\pm0.6$ pooled over the four proxies, $p=0.004$; one proxy alone is too noisy to show it) and not at all at
-30\%, where every method except the two extremes is within two points of random.
+(top-$k$ mid) is already 4.4 points above random. Adding coverage raises it at 10\% by $+1.1$ to $+2.3$
+points with each of the four proxies (mean 1.75; one-sided $t$-test with the proxy as the unit, $p=0.004$; the seeds
+of one proxy share its subset, so one proxy alone cannot show this), and not at all at 30\%, where every method
+except the two extremes is within two points of random. Part of the 10\% gain may come from the slightly broader
+difficulty band that coverage brings (Section~\ref{sec:what}) rather than from coverage itself.
 \textbf{(4) The pre-filter is a cheaper middle ground}: it lies between random and FL + mid.
 
 \begin{figure}[t]
@@ -232,10 +227,9 @@ examples nearest to $m$ in each class); orange: FL + mid bonus; lines: random an
 with~\citet{sorscher2022beyond}: the easiest windows are best at 2\% ($m\le0.25$, about 5.5 points above
 random), $m=0.25$ at 5\%, $m=0.5$ at 10\% and 20\%, and $m=0.75$ at 30\%. A wrong side is costly: at 5\% the
 window at $m=0.75$ is 15 points below the one at $m=0.25$.
-\textbf{Facility location changes sides.} It is above random at 2\%, level at 5\%, below at 10\% and level again
-at 30\%, because its picks get harder as the budget grows (mean forgetting rank 0.45 at 2\% to 0.65 at 30\%;
-0.5 is neutral): greedy first takes the centres of dense regions, which are typical and easy, and later gains
-come from outliers.
+\textbf{Facility location changes sides}: above random at 2\%, below at 10\%, level at 30\%, as its picks get
+harder with the budget (mean rank 0.45 at 2\% to 0.65 at 30\%): greedy first takes typical centres of dense
+regions, later outliers.
 
 \begin{figure}[t]
 \centering\includegraphics[width=0.72\linewidth]{figures/fig2_selection.pdf}
@@ -245,29 +239,28 @@ difficulty per subset. (c) Examples the mid bonus removes from, and adds to, the
 \end{figure}
 
 \subsection{What facility location selects, and what the bonus changes}\label{sec:what}
-Why is plain facility location below random at 10\%? Of the 4,500 examples it selects, 16.9\% come from the
-hardest tenth of each class and 7.5\% from the easiest (Figure~\ref{fig:select}a), and they are less typical
-than the pool (mean cosine to the class centroid 0.921 against 0.937). The mid bonus keeps 28\% of the
-facility-location subset and replaces mostly hard examples by ones around rank 0.5
-(Figure~\ref{fig:select}c); 82\% of the final subset has a rank between 0.4 and 0.6. The price in coverage is small: $\FL(S)$ falls from 0.9862 to
-0.9853, still above random (0.9842) and the window (0.9839; Figure~\ref{fig:select}b). Against the window,
-FL + mid keeps the same difficulty band but swaps near-duplicates for examples that represent other parts of the
-class (nearest-selected-neighbour similarity 0.9645 against 0.9672).
+Why is plain facility location below random at 10\%? Its subset over-represents the hardest tenth of each class
+(16.9\% against 7.5\% from the easiest; Figure~\ref{fig:select}a) and is less typical than the pool. The mid
+bonus keeps 28\% of it and replaces mostly hard examples by ones around rank 0.5 (Figure~\ref{fig:select}c);
+82\% of the final subset has a rank between 0.4 and 0.6. Coverage barely drops ($\FL(S)$ 0.9862 to 0.9853,
+still above random and the window; Figure~\ref{fig:select}b), and against the window FL + mid swaps
+near-duplicates for examples that represent other parts of the class.
 
 \subsection{Other difficulty scores and embeddings}\label{sec:scores}
 \textbf{Loss variance.} Instead of counting forgetting events, one can rank examples by the variance of
 their training loss over the 60 epochs of the proxy run, with or without first removing a fitted linear trend
 (Appendix~\ref{app:scoresfull}). Such a score might capture how unstable learning is rather than how hard an example
 is; in fact it is another measure of difficulty: easy examples reach zero loss within a few epochs and have low variance, while hard ones
-keep jumping ($\rho=0.76$ with the forgetting score). Used in place of forgetting with all settings unchanged,
-it lowers FL + mid at 10\% from $78.5\pm0.8\%$ to $74.7\pm2.2\%$; EL2N and dynamic uncertainty do not help
-consistently either. \textbf{Embeddings.} Third-stage features match the penultimate layer within noise;
+keep jumping ($\rho=0.76$ with the forgetting score). Used in place of forgetting with $m$ and $\lambda$ left as tuned for forgetting
+(so this shows only that it does not help under those settings), it lowers FL + mid at 10\% from $78.5\pm0.8\%$ to $74.7\pm2.2\%$; EL2N and dynamic uncertainty do not help
+consistently either. \textbf{Embeddings.} Third-stage features match the penultimate layer within noise, although there facility
+location shows no hard bias (mean rank 0.49) and still trails random slightly, so the bias is not the whole story;
 facility location on CRAIG's logit gradients $p-y$ fails at 10\% ($51.2$--$55.6\%$), because well-fitted examples all
 have $p-y\approx0$ and covering gradient space mostly selects hard ones (Appendix~\ref{app:emb}).
 
 \begin{table}[t]
-\caption{Literature baselines, re-implemented with the fourth proxy and our recipe (Appendix~\ref{app:details}).
-Test accuracy (\%); three seeds, one seed for the baselines at 30\%.}
+\caption{Literature baselines, re-implemented (fourth proxy, our recipe; Appendix~\ref{app:details}). Test
+accuracy (\%), three seeds; baselines at 30\%: one seed.}
 \label{tab:lit}
 \centering\small
 \begin{tabular}{lcc}
@@ -282,7 +275,6 @@ D2 Pruning~\citep{maharana2024d2}, whole pool & 56.5\pmsd{2.4} & 90.3\\
 D2 Pruning, per class with hard cutoff & 75.6\pmsd{2.3} & 88.0\\
 \midrule
 Top-$k$ mid (difficulty window) & 76.3\pmsd{2.4} & 90.8\pmsd{0.1}\\
-Pre-filter + FL & 75.2\pmsd{2.1} & 89.6\pmsd{0.5}\\
 FL + mid bonus (ours) & \textbf{77.8}\pmsd{2.4} & 90.6\pmsd{0.3}\\
 \bottomrule
 \end{tabular}
@@ -290,24 +282,25 @@ FL + mid bonus (ours) & \textbf{77.8}\pmsd{2.4} & 90.6\pmsd{0.3}\\
 
 \subsection{Comparison with methods from the literature}
 Table~\ref{tab:lit} compares four published rules (re-implemented, tuned with the third proxy). At 10\%,
-rules that favour hard or ambiguous examples fail (Cartography ``ambiguous'' 33.8\%, whole-pool D2 56.5\%) and
-Moderate is slightly below random; rules that first drop the hardest examples work (CCS 75.0\%, per-class D2
-75.6\%). FL + mid (77.8\%) is 2.2--2.8 points above these, but not significantly (Welch $p=0.32$ against CCS).
+rules that favour hard or ambiguous examples fail and Moderate is slightly below random; rules that first drop
+the hardest examples work (CCS, per-class D2). FL + mid is 2.2--2.8 points above these, not significantly
+(Welch $p=0.32$ against CCS).
 At 30\% CCS ($\beta=0.1$) reaches 91.7\%, 0.8 points above the window: it drops the hardest tenth and samples
 the whole remaining range, which a single target cannot express.
 
 \section{Conclusion}\label{sec:concl}
-Covering the data with facility location quietly favours hard examples and loses to random at small budgets. A
-mid-difficulty target fixes this while keeping the objective submodular, and coverage then adds about two
-points at 10\%. Our rule: fix the difficulty first, then cover.
+Facility location on penultimate features favours hard examples and loses to random at small budgets; a
+mid-difficulty target fixes this. Fix the difficulty first, then cover.
 
-\textbf{Limitations.} We tested one clean dataset (CIFAR-10) and one network (ResNet-18), and the difficulty
-scores come from a proxy trained on the whole pool, which costs one full training run. Most settings have
-three seeds, and the literature baselines are our own re-implementations.
-
-\textbf{Extensions.} A mixture of targets could express the ``drop the hardest, cover the rest'' shape of CCS.
-A cheap rule could set $m$ from the budget. The method should also be tested on CIFAR-100, noisy labels and
-larger pools.
+\textbf{Limitations.} One clean dataset (CIFAR-10), one network (ResNet-18), mostly three seeds, and our own
+re-implementations of the baselines. The proxy makes the 10\% pipeline cost about 40\% of a full training run
+(Appendix~\ref{app:cost}), so the method pays off mainly when the subset is reused, e.g.\ for tuning; we did not
+compare with full-data training at equal compute. Exact greedy costs $O(n_c^2k_c)$ per class, cubic in the class
+size at a fixed budget fraction; larger pools need stochastic or distributed greedy~\citep{mirzasoleiman2015lazier}.
+Half of the pool has no forgetting event and is ordered by mean loss, so a middle target partly selects by mean
+loss; we separated neither this nor coverage from the wider difficulty band of FL + mid.
+\textbf{Extensions.} A mixture of targets (the ``drop the hardest, cover the rest'' shape of CCS), a cheap rule
+for $m$ from the budget, and CIFAR-100, noisy labels and larger pools.
 
 \section{Contributions}
 \textbf{Xiaojia Li} proposed the project and wrote the proposal (facility location with a forgetting-based bonus
