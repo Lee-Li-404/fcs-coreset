@@ -262,6 +262,40 @@ setting at 70\% pruning, for the whole-pool version; the configuration shown is 
 accuracy of that same seed, which favours the baselines slightly. CCS and the whole-pool version of D2 select from the
 whole pool as in the papers, so their subsets need not be class-balanced.
 
+\textbf{Class proportions of the selected subsets.} Every method except CCS and the whole-pool version of D2 selects
+$k_c=\mathrm{round}(b\,n_c)$ examples inside each class (Section~3), and every class has 4,500 pool images, so each
+class makes up exactly 10\% of the subset: random, facility location, top-$k$, FL + bonus (easy, hard or mid), the
+pre-filter, Moderate, Cartography and the per-class version of D2. We confirmed this on all 104 stored subsets of the
+study in Appendix~\ref{app:variance} and on Moderate, per-class D2 and the mid window recomputed with our code. Table~\ref{tab:classprop} gives the proportions for the two whole-pool methods.
+We did not store the fourth proxy's subsets. The table therefore uses the same code and the configurations above, but
+the proxy of Appendix~\ref{app:variance}, with one draw for CCS. It shows how unbalanced these methods can be, not the
+exact subsets behind Table~\ref{tab:lit}. Both over-represent cat, the class with the most forgetting events.
+Whole-pool D2 follows the forgetting counts: it takes the most from cat and dog and the fewest from automobile, ship and
+truck, the classes with the fewest forgetting events, and CCS does the same at 30\%. At 10\% CCS, which first removes the
+hardest half of the pool, takes the fewest from bird, deer and airplane instead. At 10\% the share of a class ranges from 6.2\% to 17.7\% for CCS and from
+5.2\% to 18.8\% for whole-pool D2; at 30\% the imbalance is smaller. Imbalance alone does not decide accuracy: CCS is
+about as unbalanced as whole-pool D2 at 10\% but reaches 75.0\% against 56.5\% (Table~\ref{tab:lit}).
+
+\begin{table}[h]
+\caption{Share of each class in the selected subset (\%), for the two methods that select from the whole pool;
+a class-balanced subset has 10.0\% in every class. Separate proxy (Appendix~\ref{app:variance}), configurations as in
+Table~\ref{tab:lit}; CCS: one random draw.}\label{tab:classprop}
+\centering\small
+\setlength{\tabcolsep}{3pt}\begin{tabular}{llcccccccccc}
+\toprule
+Budget & Method & plane & car & bird & cat & deer & dog & frog & horse & ship & truck\\
+\midrule
+\multirow{2}{*}{10\%} & CCS ($\beta=0.5$) & 7.8 & 11.9 & 6.2 & 17.7 & 7.0 & 8.3 & 9.9 & 9.5 & 11.2 & 10.4\\
+& D2, whole pool ($k=2$, $\gamma_r=0$) & 10.0 & 5.2 & 13.2 & 18.8 & 10.1 & 15.5 & 7.3 & 7.8 & 5.8 & 6.3\\
+\midrule
+\multirow{2}{*}{30\%} & CCS ($\beta=0.1$) & 10.5 & 6.7 & 12.3 & 14.0 & 10.9 & 12.3 & 8.7 & 8.6 & 7.9 & 8.1\\
+& D2, whole pool ($k=1$, $\gamma_r=0.1$) & 10.2 & 7.2 & 11.3 & 12.9 & 11.1 & 11.5 & 9.9 & 9.2 & 8.4 & 8.3\\
+\midrule
+both & every other method & 10.0 & 10.0 & 10.0 & 10.0 & 10.0 & 10.0 & 10.0 & 10.0 & 10.0 & 10.0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \section{TA feedback at the presentation and where it is addressed}\label{app:ta}
 The TA asked how the similarity is defined and why the penultimate layer is used, how our difficulty measure relates
 to those of related work, what the loss-variance score should show, which examples the difficulty term changes, and
