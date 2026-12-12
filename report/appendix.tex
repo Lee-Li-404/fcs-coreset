@@ -375,6 +375,59 @@ rank. The answer to ``wouldn't you keep both examples of such a pair?'' is that 
 coverage term, not by the difficulty score: two examples with the same difficulty are both selected when neither
 represents the other in feature space.
 
+\section{Loss variance with settings re-tuned for each score}\label{app:variance}
+The comparison above leaves $m$, $\lambda$ and the band as tuned for forgetting, which favours the forgetting score.
+We therefore ran a separate study in which each score gets its own settings. It differs from the rest of the report in
+several ways and its numbers are not comparable with the tables above. It uses a new proxy (ResNet-18, 60 epochs, test
+accuracy 93.6\%, one NVIDIA A40) whose per-example training loss was recomputed after every epoch in evaluation mode,
+without augmentation, in float32. It uses the easy and hard bonuses of the original proposal, not the mid target. Four
+scores were compared: forgetting, mean loss, loss variance, and a detrended variance. The latter removes the trend with
+successive differences, $\tfrac12\overline{(\ell_t-\ell_{t-1})^2}$, not the fitted line used above, so it is a different
+estimator. For each score and each of top-$k$, FL + bonus and the pre-filter, the direction (easy or hard) and
+$\lambda\in\{0.001,0.01,0.02,0.05\}$ were chosen by one validation run (seed 0); the chosen configurations were then
+trained with three seeds, with the same splits, architecture and recipe for all scores. Test accuracy was used only for
+the table.
+
+The within-class rank correlation of loss variance is 0.80 with the forgetting score and 0.98 with the mean loss (0.79
+and 0.97 for the detrended version); 48.5\% of this proxy's pool has no forgetting event. The variance is thus close to
+a rescaled mean loss, which is what we expect from a cross-entropy loss whose spread grows with its size.
+
+\begin{table}[h]
+\caption{Each score with settings chosen on validation accuracy. Test accuracy (\%), mean and standard deviation over
+three seeds. 10\% budget: easy direction chosen for every score; 30\%: hard. $\lambda$ was 0.02 (forgetting), 0.001 (mean
+loss) and 0.01 (variance and detrended variance) at 10\%, and 0.01, 0.01, 0.01 and 0.001 at 30\%. Random: $72.2\pm1.6$
+(10\%) and $88.8\pm0.3$ (30\%); plain FL: $66.3\pm6.2$ and $89.2\pm0.1$.}\label{tab:variance}
+\centering\small
+\setlength{\tabcolsep}{3pt}\begin{tabular}{lcccccc}
+\toprule
+& \multicolumn{3}{c}{10\% budget} & \multicolumn{3}{c}{30\% budget}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Difficulty score & top-$k$ & FL + bonus & pre-filter & top-$k$ & FL + bonus & pre-filter\\
+\midrule
+Forgetting & 67.5\pmsd{0.2} & 70.2\pmsd{1.3} & 75.1\pmsd{2.9} & 86.5\pmsd{0.2} & 89.5\pmsd{0.2} & 89.8\pmsd{0.5}\\
+Mean loss & 64.4\pmsd{0.6} & 70.7\pmsd{3.5} & 73.7\pmsd{1.9} & 86.3\pmsd{0.4} & 89.0\pmsd{0.5} & 89.8\pmsd{0.3}\\
+Loss variance & 63.2\pmsd{0.9} & 70.0\pmsd{1.9} & 73.9\pmsd{0.9} & 87.1\pmsd{0.1} & 89.5\pmsd{0.1} & 89.8\pmsd{0.5}\\
+Detrended variance & 63.7\pmsd{0.7} & 70.2\pmsd{2.4} & 74.2\pmsd{2.3} & 88.0\pmsd{0.4} & 89.5\pmsd{0.5} & 89.9\pmsd{0.2}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Differences in Table~\ref{tab:variance} are paired by training seed. As a stand-alone score (top-$k$) at 10\%, all three loss scores are below
+forgetting, by 3.1 (mean loss), 4.2 (variance) and 3.8 points (detrended), and each passes a paired $|t|>4.30$
+($t=-8.4$, $-8.8$, $-8.2$). At 30\% the detrended variance is 1.5 points above forgetting ($t=6.5$) but remains below
+random (88.8\%); variance is 0.6 above ($t=3.1$, below the threshold). With the coverage term (FL + bonus and the
+pre-filter) the differences from forgetting are between $-1.3$ and $+0.5$ points at 10\% and between $-0.4$ and $+0.1$
+at 30\%, all well inside the seed-to-seed spread, and none passes the threshold. The variance scores give no
+resolved gain over the mean loss either, apart from top-$k$ at 30\% (variance $+0.8$, $t=4.6$).
+
+Three seeds resolve only the top-$k$ differences, and 36 comparisons were made without correction for
+multiplicity, so ``not resolved'' must not be read as ``equal'': at 10\% the paired spread of the coverage methods is
+one to four points. This study does not test a mid-difficulty target, the setting in which the main experiments of the
+report use variance, and it uses one proxy. Within these limits it agrees with the conclusion above for selection with a
+coverage term: loss variance, with or without detrending, does not select better subsets than forgetting, and
+as a stand-alone score it is better only for top-$k$ at 30\%, which is itself below random. Recording the
+losses added 2.3 minutes to a 3.6-minute proxy run, whereas forgetting counts are free.
+
 \section{Embedding ablation: full results}\label{app:emb}
 \begin{table}[h]
 \caption{Embedding used for the coverage term; the difficulty ranks are unchanged. Test accuracy (\%); three seeds at

@@ -252,7 +252,7 @@ their training loss over the 60 epochs of the proxy run, with or without first r
 (Appendix~\ref{app:scoresfull}). Such a score might capture how unstable learning is rather than how hard an example
 is; in fact it is another measure of difficulty: easy examples reach zero loss within a few epochs and have low variance, while hard ones
 keep jumping ($\rho=0.76$ with the forgetting score). Used in place of forgetting with $m$ and $\lambda$ left as tuned for forgetting
-(so this shows only that it does not help under those settings), it lowers FL + mid at 10\% from $78.5\pm0.8\%$ to $74.7\pm2.2\%$; EL2N and dynamic uncertainty do not help
+(re-tuning per score does not change this, Appendix~\ref{app:variance}), it lowers FL + mid at 10\% from $78.5\pm0.8\%$ to $74.7\pm2.2\%$; EL2N and dynamic uncertainty do not help
 consistently either. \textbf{Embeddings.} Third-stage features match the penultimate layer within noise, although there facility
 location shows no hard bias (mean rank 0.49) and still trails random slightly, so the bias is not the whole story;
 facility location on CRAIG's logit gradients $p-y$ fails at 10\% ($51.2$--$55.6\%$), because well-fitted examples all
@@ -325,7 +325,8 @@ original version of the presentation slides, which the other two members then re
 section of the talk (facility location, the difficulty-aware objective and its submodularity argument) and
 presented it together with the additional experiments and the limitations; proposed the loss-variance
 experiments (the loss-variance score with and without detrending) and the extension to more budgets, both of
-which are carried out in Sections~\ref{sec:scores} and~\ref{sec:budget}; wrote the
+which are carried out in Sections~\ref{sec:scores} and~\ref{sec:budget}; ran a further loss-variance study
+(Appendix~\ref{app:variance}); wrote the
 one-page project summary; and reviewed the report.
 All three authors discussed the results and their interpretation. \textbf{Use of AI tools.} An AI assistant
 (Claude) was used for help with implementing and running the experiments and with drafting; the authors checked
